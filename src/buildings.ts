@@ -1,0 +1,1178 @@
+import * as THREE from 'three';
+import {
+  createCotswoldStoneTexture,
+  createMillFacadeTextures,
+  createRedBrickTexture,
+  createSlateRoofTexture,
+  type FacadeStyle,
+} from './textures';
+import type { BuildingData, SiteData, WingData } from './types';
+
+export interface BuildingsRig {
+  group: THREE.Group;
+  setWindowGlow: (intensity: number) => void;
+  setWindowOccupancy: (occupancy: number) => void;
+  setNightFactor: (nightFactor: number) => void;
+  setSnowCover: (amount: number) => void;
+  setChristmasMode: (enabled: boolean) => void;
+  updateChristmas: (elapsed: number) => void;
+  updateWaterwheel: (dt: number) => void;
+}
+
+function createGableRoofGeometry(length: number, width: number, roofH: number, overhang = 0.36): {
+  roofGeom: THREE.BufferGeometry;
+  gableGeom: THREE.BufferGeometry;
+} {
+  const hl = length * 0.5 + overhang;
+  const hw = width * 0.5 + overhang;
+  const slopeDrop = (overhang / (width * 0.5)) * roofH;
+  const eaveY = -slopeDrop;
+
+  const positions = new Float32Array([
+    -hl, eaveY, hw,
+     hl, eaveY, hw,
+     hl, roofH, 0,
+    -hl, roofH, 0,
+     hl, eaveY, -hw,
+    -hl, eaveY, -hw,
+    -hl, roofH, 0,
+     hl, roofH, 0,
+  ]);
+
+  const slopeLen = Math.hypot(hw, roofH - eaveY);
+  const uRep = Math.max(1, length / 7);
+  const vRep = Math.max(1, slopeLen / 5);
+  const uvs = new Float32Array([
+    0, 0, uRep, 0, uRep, vRep, 0, vRep,
+    0, 0, uRep, 0, uRep, vRep, 0, vRep,
+  ]);
+  const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7];
+
+  const roofGeom = new THREE.BufferGeometry();
+  roofGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  roofGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  roofGeom.setIndex(indices);
+  roofGeom.computeVertexNormals();
+
+  const wHl = length * 0.5;
+  const wHw = width * 0.5;
+  const gPos = new Float32Array([
+    wHl, 0, -wHw,
+    wHl, 0, wHw,
+    wHl, roofH, 0,
+    -wHl, 0, wHw,
+    -wHl, 0, -wHw,
+    -wHl, roofH, 0,
+  ]);
+  const gUvs = new Float32Array([
+    0, 0, 1, 0, 0.5, 0.5,
+    0, 0, 1, 0, 0.5, 0.5,
+  ]);
+  const gableGeom = new THREE.BufferGeometry();
+  gableGeom.setAttribute('position', new THREE.BufferAttribute(gPos, 3));
+  gableGeom.setAttribute('uv', new THREE.BufferAttribute(gUvs, 2));
+  gableGeom.computeVertexNormals();
+
+  return { roofGeom, gableGeom };
+}
+
+function createHippedRoofGeometry(
+  length: number,
+  width: number,
+  roofH: number,
+  ridgeHalfLen: number,
+  overhang = 0.28
+): THREE.BufferGeometry {
+  const hl = length * 0.5 + overhang;
+  const hw = width * 0.5 + overhang;
+  const rh = Math.min(hl - 0.35, Math.max(0.25, ridgeHalfLen));
+  const slopeDrop = (overhang / (width * 0.5)) * roofH;
+  const eaveY = -slopeDrop;
+
+  const slopeLen = Math.hypot(hw, roofH - eaveY);
+  const hipLen = Math.hypot(hl - rh, roofH - eaveY);
+  const uRep = Math.max(1, (hl * 2) / 7);
+  const vRep = Math.max(1, slopeLen / 5);
+  const wRep = Math.max(1, (hw * 2) / 7);
+  const hVRep = Math.max(1, hipLen / 5);
+  const uRL = ((hl - rh) / (hl * 2)) * uRep;
+  const uRR = ((hl + rh) / (hl * 2)) * uRep;
+
+  const positions = new Float32Array([
+    // Front (+Z) slope
+    -hl, eaveY, hw,
+     hl, eaveY, hw,
+     rh, roofH, 0,
+    -rh, roofH, 0,
+    // Back (-Z) slope
+     hl, eaveY, -hw,
+    -hl, eaveY, -hw,
+    -rh, roofH, 0,
+     rh, roofH, 0,
+    // Right (+X) hip
+     hl, eaveY, hw,
+     hl, eaveY, -hw,
+     rh, roofH, 0,
+    // Left (-X) hip
+    -hl, eaveY, -hw,
+    -hl, eaveY, hw,
+    -rh, roofH, 0,
+  ]);
+
+  const uvs = new Float32Array([
+    0, 0, uRep, 0, uRR, vRep, uRL, vRep,
+    0, 0, uRep, 0, uRR, vRep, uRL, vRep,
+    0, 0, wRep, 0, wRep * 0.5, hVRep,
+    0, 0, wRep, 0, wRep * 0.5, hVRep,
+  ]);
+
+  const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 11, 12, 13];
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+export function buildBuildings(
+  site: SiteData,
+  sampleY: (x: number, z: number) => number
+): BuildingsRig {
+  const group = new THREE.Group();
+  group.name = 'BuildingsGroup';
+
+  const stoneTex = createCotswoldStoneTexture();
+  const slateTex = createSlateRoofTexture();
+  const brickTex = createRedBrickTexture();
+
+  const roofSnowUniform = { value: 0.0 };
+  const applyRoofSnowShader = (mat: THREE.MeshStandardMaterial) => {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uRoofSnow = roofSnowUniform;
+      shader.vertexShader =
+        'varying vec3 vRoofWorldPos;\nvarying vec3 vRoofNormal;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        `#include <worldpos_vertex>
+        vRoofWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vRoofNormal = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+      shader.fragmentShader =
+        'uniform float uRoofSnow;\nvarying vec3 vRoofWorldPos;\nvarying vec3 vRoofNormal;\n' +
+        shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        if (uRoofSnow > 0.001) {
+          float upMask = smoothstep(0.25, 0.65, vRoofNormal.y);
+          float drift = 0.84 + 0.16 * sin(vRoofWorldPos.x * 1.1) * cos(vRoofWorldPos.z * 1.1);
+          vec3 snowCol = vec3(0.92, 0.95, 0.99) * drift;
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, clamp(uRoofSnow * upMask * 0.94, 0.0, 0.95));
+        }`
+      );
+    };
+  };
+
+  const stoneMat = new THREE.MeshStandardMaterial({
+    map: stoneTex.map,
+    bumpMap: stoneTex.bumpMap,
+    bumpScale: 0.08,
+    roughness: 0.88,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+  applyRoofSnowShader(stoneMat);
+
+  const redBrickMat = new THREE.MeshStandardMaterial({
+    map: brickTex.map,
+    bumpMap: brickTex.bumpMap,
+    bumpScale: 0.07,
+    roughnessMap: brickTex.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.02,
+    side: THREE.DoubleSide,
+  });
+
+  const roofMat = new THREE.MeshStandardMaterial({
+    map: slateTex.map,
+    bumpMap: slateTex.bumpMap,
+    bumpScale: 0.06,
+    roughnessMap: slateTex.roughnessMap,
+    roughness: 1.0,
+    metalness: 0.04,
+    envMapIntensity: 0.85,
+    side: THREE.DoubleSide,
+  });
+  applyRoofSnowShader(roofMat);
+
+  const ridgeMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3a36,
+    roughness: 0.85,
+  });
+  applyRoofSnowShader(ridgeMat);
+
+  const potMat = new THREE.MeshStandardMaterial({
+    color: 0x9b5a42,
+    roughness: 0.82,
+  });
+
+  const skylightMat = new THREE.MeshStandardMaterial({
+    color: 0x263440,
+    roughness: 0.18,
+    metalness: 0.35,
+  });
+
+  const dormerFrameMat = new THREE.MeshStandardMaterial({
+    color: 0xe6e0d2,
+    roughness: 0.65,
+  });
+
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x24282c,
+    roughness: 0.5,
+    metalness: 0.78,
+  });
+
+  interface FacadeEntry {
+    mat: THREE.MeshStandardMaterial;
+    normalEmissiveMap: THREE.CanvasTexture;
+    christmasEmissiveMap: THREE.CanvasTexture;
+  }
+  const windowOccupancyUniform = { value: 0.85 };
+  const facadeEntries: FacadeEntry[] = [];
+  const getFacadeMat = (
+    storeys: number,
+    bays: number,
+    style: FacadeStyle
+  ): THREE.MeshStandardMaterial => {
+    const tex = createMillFacadeTextures(storeys, bays, style);
+    const existing = facadeEntries.find((e) => e.mat.map === tex.map);
+    if (existing) return existing.mat;
+
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex.map,
+      bumpMap: tex.bumpMap,
+      bumpScale: 0.075,
+      roughnessMap: tex.roughnessMap,
+      roughness: 1.0,
+      envMapIntensity: 1.15,
+      emissive: new THREE.Color(0xffb866),
+      emissiveMap: tex.emissiveMap,
+      emissiveIntensity: 0.08,
+      metalness: 0.05,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uOccupancyMap = { value: tex.occupancyMap };
+      shader.uniforms.uWindowOccupancy = windowOccupancyUniform;
+      shader.fragmentShader =
+        'uniform sampler2D uOccupancyMap;\nuniform float uWindowOccupancy;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float occThresh = texture2D(uOccupancyMap, vEmissiveMapUv).r;
+        float winOn = step(0.02, occThresh) * smoothstep(occThresh - 0.04, occThresh + 0.04, uWindowOccupancy);
+        totalEmissiveRadiance *= winOn;`
+      );
+    };
+    facadeEntries.push({
+      mat,
+      normalEmissiveMap: tex.emissiveMap,
+      christmasEmissiveMap: tex.christmasEmissiveMap,
+    });
+    return mat;
+  };
+
+  const addGabledDormer = (
+    parent: THREE.Group,
+    lx: number,
+    eaveY: number,
+    roofH: number,
+    wingW: number,
+    side: -1 | 1
+  ) => {
+    const dg = new THREE.Group();
+    const dy = eaveY + Math.min(0.65, roofH * 0.2);
+    const dz = side * (wingW * 0.42);
+    dg.position.set(lx, dy, dz);
+    if (side < 0) dg.rotation.y = Math.PI;
+
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.22, 1.02, 0.9), dormerFrameMat);
+    box.castShadow = true;
+    dg.add(box);
+
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.72, 0.1), skylightMat);
+    glass.position.set(0, -0.02, 0.43);
+    dg.add(glass);
+
+    // Compact low-profile slate gablet tucked flush into the eaves slope
+    const dRoof = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.42, 4), roofMat);
+    dRoof.rotation.y = Math.PI / 4;
+    dRoof.scale.set(1.05, 1.0, 1.05);
+    dRoof.position.set(0, 0.68, -0.05);
+    dRoof.castShadow = true;
+    dg.add(dRoof);
+
+    parent.add(dg);
+  };
+
+  const addFirewallGable = (
+    parent: THREE.Group,
+    lx: number,
+    eaveY: number,
+    roofH: number,
+    wingW: number
+  ) => {
+    const hw = wingW * 0.5 + 0.24;
+    const topY = roofH + 0.18;
+    const ht = 0.24;
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw, 0);
+    shape.lineTo(hw, 0);
+    shape.lineTo(0, topY);
+    shape.closePath();
+
+    const geom = new THREE.ExtrudeGeometry(shape, { depth: ht * 2, bevelEnabled: false });
+    // ExtrudeGeometry extrudes in +Z from 0..2*ht; rotate so triangle sits in YZ plane and extrudes along X
+    geom.rotateY(Math.PI / 2);
+    geom.translate(-ht, 0, 0);
+
+    const wall = new THREE.Mesh(geom, stoneMat);
+    wall.position.set(lx, eaveY, 0);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    parent.add(wall);
+  };
+
+  const addRooflightStrip = (
+    parent: THREE.Group,
+    lxStart: number,
+    lxEnd: number,
+    eaveY: number,
+    roofH: number,
+    wingW: number,
+    side: -1 | 1,
+    includeEavesDormers = true
+  ) => {
+    const span = lxEnd - lxStart;
+    if (span <= 1) return;
+    const cx = (lxStart + lxEnd) * 0.5;
+    const slopeAngle = Math.atan2(roofH, wingW * 0.5);
+
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, 1.55), skylightMat);
+    strip.position.set(cx, eaveY + roofH * 0.68, side * wingW * 0.165);
+    strip.rotation.x = side * slopeAngle;
+    parent.add(strip);
+
+    const frameTop = new THREE.Mesh(new THREE.BoxGeometry(span + 0.12, 0.15, 0.12), dormerFrameMat);
+    frameTop.position.set(cx, eaveY + roofH * 0.68 + Math.cos(slopeAngle) * 0.04 + Math.sin(slopeAngle) * 0.76, side * (wingW * 0.165 - Math.cos(slopeAngle) * 0.76));
+    frameTop.rotation.x = side * slopeAngle;
+    parent.add(frameTop);
+
+    const barCount = Math.max(3, Math.round(span / 1.4));
+    for (let i = 0; i <= barCount; i++) {
+      const bx = lxStart + (i / barCount) * span;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 1.62), dormerFrameMat);
+      bar.position.set(bx, eaveY + roofH * 0.68, side * wingW * 0.165);
+      bar.rotation.x = side * slopeAngle;
+      parent.add(bar);
+    }
+
+    if (includeEavesDormers) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(span * 0.94, 0.92, 1.35), roofMat);
+      box.position.set(cx, eaveY + roofH * 0.30, side * wingW * 0.35);
+      box.castShadow = true;
+      parent.add(box);
+
+      const dCount = Math.max(3, Math.round(span / 2.3));
+      for (let i = 0; i < dCount; i++) {
+        const dx = lxStart + (i + 0.5) * (span / dCount);
+        const winFrame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.68, 0.12), dormerFrameMat);
+        winFrame.position.set(dx, eaveY + roofH * 0.28, side * (wingW * 0.35 + 0.66));
+        parent.add(winFrame);
+
+        const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.5, 0.14), skylightMat);
+        winGlass.position.set(dx, eaveY + roofH * 0.28, side * (wingW * 0.35 + 0.67));
+        parent.add(winGlass);
+      }
+    }
+  };
+
+  const addMansardDormerStrip = (
+    parent: THREE.Group,
+    lxStart: number,
+    lxEnd: number,
+    eaveY: number,
+    roofH: number,
+    wingW: number,
+    side: -1 | 1,
+    windowCount: number
+  ) => {
+    const span = lxEnd - lxStart;
+    const cx = (lxStart + lxEnd) * 0.5;
+    const dz = side * wingW * 0.31;
+    const dy = eaveY + roofH * 0.36;
+
+    const stripBox = new THREE.Mesh(new THREE.BoxGeometry(span, 1.25, 1.55), roofMat);
+    stripBox.position.set(cx, dy, dz);
+    stripBox.castShadow = true;
+    stripBox.receiveShadow = true;
+    parent.add(stripBox);
+
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(span + 0.2, 0.14, 1.72), roofMat);
+    roofCap.position.set(cx, dy + 0.68, dz);
+    roofCap.castShadow = true;
+    parent.add(roofCap);
+
+    for (let i = 0; i < windowCount; i++) {
+      const wx = lxStart + ((i + 0.5) * span) / windowCount;
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.92, 0.12), dormerFrameMat);
+      frame.position.set(wx, dy, dz + side * 0.76);
+      parent.add(frame);
+
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.14), skylightMat);
+      glass.position.set(wx, dy, dz + side * 0.77);
+      parent.add(glass);
+
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 0.16), dormerFrameMat);
+      mullion.position.set(wx, dy, dz + side * 0.77);
+      parent.add(mullion);
+    }
+  };
+
+  const addWing = (
+    bldg: BuildingData,
+    wing: WingData,
+    isPrimaryWing: boolean,
+    opts?: {
+      styleOverride?: FacadeStyle;
+      shortStyleOverride?: FacadeStyle;
+      isBrickGable?: boolean;
+      skipDormers?: boolean;
+      roofType?: 'gable' | 'hip';
+      hipRidgeHalfLen?: number;
+      skipChimneys?: boolean;
+      skipCornice?: boolean;
+    }
+  ): THREE.Group => {
+    const wg = new THREE.Group();
+    wg.position.set(wing.cx, wing.baseY, wing.cz);
+    wg.rotation.y = -wing.angle;
+
+    const foundationDepth = 4.2;
+    const totalWallH = wing.eaveH + foundationDepth;
+    const defaultStyle: FacadeStyle =
+      bldg.role === 'mill_main' || bldg.role === 'mill_georgian'
+        ? 'mill'
+        : bldg.role === 'outbuilding'
+        ? 'outbuilding'
+        : 'house';
+    const style = opts?.styleOverride ?? defaultStyle;
+    const shortStyle =
+      opts?.shortStyleOverride ?? (style === 'mill' ? 'house' : style === 'mill_brick' ? 'brick_cottage' : style);
+
+    const baySpacing = style === 'mill' || style === 'mill_brick' ? 2.85 : 3.2;
+    const baysLong = Math.max(1, Math.round(wing.length / baySpacing));
+    const baysShort = Math.max(1, Math.round(wing.width / baySpacing));
+
+    const longMat = getFacadeMat(wing.storeys, baysLong, style);
+    const shortMat = getFacadeMat(wing.storeys, baysShort, shortStyle);
+    const useBrickGable = opts?.isBrickGable ?? (style === 'mill_brick');
+
+    const wallBox = new THREE.Mesh(
+      new THREE.BoxGeometry(wing.length, totalWallH, wing.width),
+      [shortMat, shortMat, stoneMat, stoneMat, longMat, longMat]
+    );
+    wallBox.position.y = wing.eaveH - totalWallH * 0.5;
+    wallBox.castShadow = true;
+    wallBox.receiveShadow = true;
+    wg.add(wallBox);
+
+    const roofH = Math.max(1.2, wing.ridgeH - wing.eaveH);
+    const overhang = bldg.role === 'outbuilding' ? 0.2 : 0.36;
+
+    if (!opts?.skipCornice && (bldg.role === 'mill_main' || bldg.role === 'mill_georgian' || bldg.role === 'historic_house')) {
+      const cornice = new THREE.Mesh(
+        new THREE.BoxGeometry(wing.length + 0.22, 0.22, wing.width + 0.22),
+        stoneMat
+      );
+      cornice.position.y = wing.eaveH - 0.11;
+      cornice.castShadow = true;
+      cornice.receiveShadow = true;
+      wg.add(cornice);
+    }
+
+    if (opts?.roofType === 'hip') {
+      const ridgeHalfLen = opts.hipRidgeHalfLen ?? Math.max(0.4, wing.length * 0.25);
+      const hipGeom = createHippedRoofGeometry(wing.length, wing.width, roofH, ridgeHalfLen, overhang);
+      const roofMesh = new THREE.Mesh(hipGeom, roofMat);
+      roofMesh.position.y = wing.eaveH;
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      wg.add(roofMesh);
+
+      const ridgeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(ridgeHalfLen * 2 + 0.25, 0.22, 0.32),
+        ridgeMat
+      );
+      ridgeMesh.position.y = wing.eaveH + roofH + 0.03;
+      ridgeMesh.castShadow = true;
+      wg.add(ridgeMesh);
+    } else {
+      const { roofGeom, gableGeom } = createGableRoofGeometry(wing.length, wing.width, roofH, overhang);
+
+      const roofMesh = new THREE.Mesh(roofGeom, roofMat);
+      roofMesh.position.y = wing.eaveH;
+      roofMesh.castShadow = true;
+      roofMesh.receiveShadow = true;
+      wg.add(roofMesh);
+
+      const gableMesh = new THREE.Mesh(gableGeom, useBrickGable ? redBrickMat : stoneMat);
+      gableMesh.position.y = wing.eaveH;
+      gableMesh.castShadow = true;
+      gableMesh.receiveShadow = true;
+      wg.add(gableMesh);
+
+      const ridgeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(wing.length + overhang * 2, 0.24, 0.34),
+        ridgeMat
+      );
+      ridgeMesh.position.y = wing.eaveH + roofH + 0.04;
+      ridgeMesh.castShadow = true;
+      wg.add(ridgeMesh);
+    }
+
+    // Domestic chimneys on primary wings
+    if (!opts?.skipChimneys && bldg.role !== 'outbuilding' && (isPrimaryWing || wing.length > 10)) {
+      const chimneyPositions =
+        wing.length > 20 ? [-wing.length * 0.32, wing.length * 0.3] : [wing.length * 0.28];
+      for (const cxOff of chimneyPositions) {
+        const stack = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.9, 0.95), stoneMat);
+        stack.position.set(cxOff, wing.eaveH + roofH + 0.5, 0);
+        stack.castShadow = true;
+        wg.add(stack);
+
+        const pot1 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.45, 8), potMat);
+        pot1.position.set(cxOff - 0.24, wing.eaveH + roofH + 1.62, 0);
+        wg.add(pot1);
+        const pot2 = pot1.clone();
+        pot2.position.x = cxOff + 0.24;
+        wg.add(pot2);
+      }
+    }
+
+    // Conservation roof lights for Georgian Mill & non-Dunkirk wings (Dunkirk Mill uses curated roof detail below)
+    if (
+      !opts?.skipDormers &&
+      (bldg.role === 'mill_main' || bldg.role === 'mill_georgian') &&
+      wing.length > 11 &&
+      wing.width > 6
+    ) {
+      const count = Math.min(4, Math.floor(wing.length / 7));
+      const slopeAngle = Math.atan2(roofH, wing.width * 0.5);
+      for (let i = 0; i < count; i++) {
+        const lx = -wing.length * 0.35 + (i + 0.5) * ((wing.length * 0.7) / count);
+        for (const side of [-1, 1]) {
+          const light = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.35), skylightMat);
+          light.position.set(lx, wing.eaveH + roofH * 0.52, side * wing.width * 0.24);
+          light.rotation.x = side * slopeAngle;
+          wg.add(light);
+        }
+      }
+    }
+
+    // Round stone oculus window on gable ends of The Old Counting House (wiki_1.jpg & wiki_4.jpg)
+    if (bldg.id === 1123738153) {
+      for (const side of [-1, 1]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 8, 20), stoneMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.set(side * (wing.length * 0.5 + 0.04), wing.eaveH + roofH * 0.45, 0);
+        wg.add(ring);
+        const glass = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), skylightMat);
+        glass.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        glass.position.set(side * (wing.length * 0.5 + 0.06), wing.eaveH + roofH * 0.45, 0);
+        wg.add(glass);
+      }
+    }
+
+    group.add(wg);
+    return wg;
+  };
+
+  // Curated Dunkirk Mill (1105163846) valley-aligned coordinate helper
+  const angLong = 1.0773; // SSE main axis
+  const angCross = angLong - Math.PI / 2; // ENE cross axis (-0.4935)
+  const ox = -12.0;
+  const oz = -90.6;
+  const uvToXZ = (u: number, v: number): [number, number] => [
+    ox + u * Math.cos(angLong) + v * Math.cos(angCross),
+    oz + u * Math.sin(angLong) + v * Math.sin(angCross),
+  ];
+
+  const mainBaseY = sampleY(-14.0, -94.0);
+  const dunkirkMainWings: WingData[] = [];
+
+  for (const bldg of site.buildings) {
+    if (bldg.id === 1105163846) {
+      const makeWing = (
+        u: number,
+        v: number,
+        length: number,
+        width: number,
+        angle: number,
+        baseY: number,
+        eaveH: number,
+        ridgeH: number,
+        storeys: number
+      ): WingData => {
+        const [cx, cz] = uvToXZ(u, v);
+        return { cx, cz, length, width, angle, baseY, eaveH, ridgeH, storeys };
+      };
+
+      // 0: North-Central Main Range (continuous unbroken 5-storey Cotswold stone ridge)
+      const wNorthMain = makeWing(-21.5, 0.2, 31.0, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wNorthMain);
+      const wgNorthMain = addWing(bldg, wNorthMain, true, { skipDormers: true, skipChimneys: true });
+      addRooflightStrip(wgNorthMain, -13.6, -1.0, 13.9, 3.7, 10.2, 1, true);
+      addRooflightStrip(wgNorthMain, 1.0, 13.8, 13.9, 3.7, 10.2, 1, true);
+      addRooflightStrip(wgNorthMain, -13.6, 13.8, 13.9, 3.7, 10.2, -1, false);
+      addFirewallGable(wgNorthMain, 0.0, 13.9, 3.7, 10.2);
+      addFirewallGable(wgNorthMain, 15.1, 13.9, 3.7, 10.2);
+
+      // 1: South-Central Main Range (same ridgeH/mainBaseY so NO dip around front stone chimney, clean roof above Middlemoor!)
+      const wSouthMain = makeWing(14.5, 0.2, 42.2, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wSouthMain);
+      const wgSouthMain = addWing(bldg, wSouthMain, true, { skipDormers: true, skipChimneys: true });
+      for (const lx of [-16.2, -11.4, -6.6, -2.0, 4.4, 9.8, 15.4]) {
+        addGabledDormer(wgSouthMain, lx, 13.9, 3.7, 10.2, 1);
+      }
+
+      // 2: Lower 3-Storey Projecting Courtyard Wing beside the big front stone chimney
+      const [c2x, c2z] = uvToXZ(-3.92, -9.51);
+      const wCourtyard = makeWing(-3.92, -9.51, 9.4, 6.1, angCross, sampleY(c2x, c2z), 8.1, 10.3, 3);
+      dunkirkMainWings.push(wCourtyard);
+      addWing(bldg, wCourtyard, false, { skipDormers: true, skipChimneys: true });
+
+      // 3: NW Cotswold Stone Cross-Gable Wing
+      const wNwStone = makeWing(-41.35, -1.35, 15.6, 10.35, angCross, mainBaseY, 13.9, 17.5, 5);
+      dunkirkMainWings.push(wNwStone);
+      const wgNwStone = addWing(bldg, wNwStone, true, { skipDormers: true, skipChimneys: true });
+      addMansardDormerStrip(wgNwStone, -4.8, 0.2, 13.9, 3.6, 10.35, -1, 2);
+
+      // 4: Walkers Mill Red-Brick NE Wing (4 storeys with red brick facade, cream windows & slate dormer strips)
+      const [c4x, c4z] = uvToXZ(-42.8, 16.81);
+      const wWalkers = makeWing(-42.8, 16.81, 21.3, 12.4, angCross, sampleY(c4x, c4z), 11.6, 15.3, 4);
+      dunkirkMainWings.push(wWalkers);
+      const wgWalkers = addWing(bldg, wWalkers, true, {
+        styleOverride: 'mill_brick',
+        shortStyleOverride: 'mill_brick',
+        isBrickGable: true,
+        skipDormers: true,
+        skipChimneys: true,
+      });
+      addMansardDormerStrip(wgWalkers, -8.8, 8.8, 11.6, 3.7, 12.4, -1, 6);
+      addMansardDormerStrip(wgWalkers, -8.8, 8.8, 11.6, 3.7, 12.4, 1, 6);
+
+      // Tiny Hipped-Roof White-Doored Porch at the base of the red-brick chimney (Photo 1)
+      {
+        const [px, pz] = uvToXZ(-51.4, 11.6);
+        const porchBaseY = sampleY(px, pz);
+        const porch = new THREE.Group();
+        porch.position.set(px, porchBaseY, pz);
+        porch.rotation.y = -angCross;
+
+        const pBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.65, 2.0), stoneMat);
+        pBody.position.y = 2.45 - 3.325;
+        pBody.castShadow = true;
+        pBody.receiveShadow = true;
+        porch.add(pBody);
+
+        // Crisp white timber doorway facing courtyard approach (-X)
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.95, 1.05), dormerFrameMat);
+        doorFrame.position.set(-1.08, 1.02, 0);
+        porch.add(doorFrame);
+        const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.75, 0.62), skylightMat);
+        doorGlass.position.set(-1.09, 1.45, 0);
+        porch.add(doorGlass);
+
+        const pRoofGeom = createHippedRoofGeometry(2.2, 2.0, 1.1, 0.25, 0.22);
+        const pRoof = new THREE.Mesh(pRoofGeom, roofMat);
+        pRoof.position.y = 2.45;
+        pRoof.castShadow = true;
+        porch.add(pRoof);
+        group.add(porch);
+      }
+
+      // 5 & 6: Twin 5-Storey Cotswold Stone Gables at South End (Photo 3)
+      const wSouthWestGable = makeWing(38.0, -4.5, 8.8, 8.8, angLong, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wSouthWestGable);
+      addWing(bldg, wSouthWestGable, true, { skipDormers: true, skipChimneys: true });
+
+      const wSouthEastGable = makeWing(38.0, 4.6, 8.8, 9.4, angLong, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wSouthEastGable);
+      addWing(bldg, wSouthEastGable, true, { skipDormers: true, skipChimneys: true });
+
+      // Small 1-Storey Cotswold Stone Extension with Hipped Slate Roof at Far South End (Photo 3)
+      {
+        const [ex, ez] = uvToXZ(44.6, 3.6);
+        const extBaseY = sampleY(ex, ez);
+        const ext = new THREE.Group();
+        ext.position.set(ex, extBaseY, ez);
+        ext.rotation.y = -angCross;
+
+        const extH = 3.3 + 4.2;
+        const extBody = new THREE.Mesh(new THREE.BoxGeometry(6.6, extH, 5.4), stoneMat);
+        extBody.position.y = 3.3 - extH * 0.5;
+        extBody.castShadow = true;
+        extBody.receiveShadow = true;
+        ext.add(extBody);
+
+        const extCornice = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.18, 5.6), stoneMat);
+        extCornice.position.y = 3.21;
+        ext.add(extCornice);
+
+        // Narrow slit window on SSE front wall (+Z) and timber door on ENE flank (+X)
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.88, 0.12), skylightMat);
+        slit.position.set(0.2, 1.65, 2.71);
+        ext.add(slit);
+
+        const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.0, 1.0), ironMat);
+        sideDoor.position.set(3.31, 1.05, 0.3);
+        ext.add(sideDoor);
+
+        const hipGeom = createHippedRoofGeometry(6.6, 5.4, 2.3, 1.35, 0.28);
+        const hipRoof = new THREE.Mesh(hipGeom, roofMat);
+        hipRoof.position.y = 3.3;
+        hipRoof.castShadow = true;
+        hipRoof.receiveShadow = true;
+        ext.add(hipRoof);
+
+        const hipRidge = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.22, 0.32), ridgeMat);
+        hipRidge.position.y = 3.3 + 2.3 + 0.03;
+        hipRidge.castShadow = true;
+        ext.add(hipRidge);
+        group.add(ext);
+
+        // Low Cotswold stone courtyard wall continuing east-northeast beside the 1-storey extension
+        const [wx, wz] = uvToXZ(46.5, 9.6);
+        const wBaseY = sampleY(wx, wz);
+        const lowWall = new THREE.Group();
+        lowWall.position.set(wx, wBaseY, wz);
+        lowWall.rotation.y = -angCross;
+
+        const wallBody = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 0.55), stoneMat);
+        wallBody.position.y = 2.15 - 1.8;
+        wallBody.castShadow = true;
+        wallBody.receiveShadow = true;
+        lowWall.add(wallBody);
+
+        const wallCoping = new THREE.Mesh(new THREE.BoxGeometry(5.72, 0.18, 0.65), stoneMat);
+        wallCoping.position.y = 2.2;
+        lowWall.add(wallCoping);
+        group.add(lowWall);
+      }
+      continue;
+    }
+
+    const largestArea = Math.max(...bldg.wings.map((w) => w.length * w.width), 0);
+    bldg.wings.forEach((wing) => {
+      addWing(bldg, wing, wing.length * wing.width >= largestArea - 0.1);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // TWO VERY TALL HISTORIC MILL CHIMNEYS (verified from user photos)
+  // -------------------------------------------------------------------------
+
+  // 1. Tall Tapered Cotswold Stone Octagonal Chimney (~33m) at middle mill junction
+  {
+    const [cx, cz] = uvToXZ(-4.2, -5.3);
+    const ch = new THREE.Group();
+    ch.position.set(cx, mainBaseY, cz);
+    ch.rotation.y = 0.4935;
+
+    // Square dressed Cotswold stone pedestal base (from -4.2m below grade up to 14.0m)
+    const pedH = 18.2;
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(2.9, pedH, 2.9), stoneMat);
+    ped.position.y = pedH * 0.5 - 4.2;
+    ped.castShadow = true;
+    ped.receiveShadow = true;
+    ch.add(ped);
+
+    const pedCornice = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.45, 3.25), stoneMat);
+    pedCornice.position.y = 13.9;
+    pedCornice.castShadow = true;
+    ch.add(pedCornice);
+
+    // Stepped octagonal transition collar (14.0m -> 15.6m)
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.58, 1.6, 8), stoneMat);
+    collar.position.y = 14.8;
+    collar.castShadow = true;
+    ch.add(collar);
+
+    // Tall tapered octagonal Cotswold stone shaft (15.6m -> 32.8m)
+    const shaftH = 17.2;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 1.30, shaftH, 8), stoneMat);
+    shaft.position.y = 15.6 + shaftH * 0.5;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    ch.add(shaft);
+
+    // 3 dark wrought-iron tension bands encircling the octagonal shaft
+    for (const bandY of [19.5, 24.5, 29.2]) {
+      const t = (bandY - 15.6) / shaftH;
+      const r = 1.30 + (0.74 - 1.30) * t;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.05, r + 0.05, 0.24, 8), ironMat);
+      band.position.y = bandY;
+      ch.add(band);
+    }
+
+    // Stepped projecting Cotswold stone cap (32.8m -> 33.65m) & inner flue
+    const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 0.82, 0.5, 8), stoneMat);
+    cap1.position.y = 33.05;
+    cap1.castShadow = true;
+    ch.add(cap1);
+
+    const cap2 = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.35, 8), stoneMat);
+    cap2.position.y = 33.48;
+    cap2.castShadow = true;
+    ch.add(cap2);
+
+    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.2, 8), ironMat);
+    flue.position.y = 33.62;
+    ch.add(flue);
+
+    group.add(ch);
+  }
+
+  // 2. Tall Tapered Red-Brick Square Chimney (~25m) flush against NNW red-brick Walkers Mill facade
+  {
+    const [bx, bz] = uvToXZ(-50.4, 14.2);
+    const baseY = sampleY(bx, bz);
+    const bch = new THREE.Group();
+    bch.position.set(bx, baseY, bz);
+    bch.rotation.y = 0.4935;
+
+    // Wide stepped Victorian red-brick plinth base (-4.2m -> 6.8m)
+    const plinthH = 11.0;
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.0, plinthH, 3.0), redBrickMat);
+    plinth.position.y = plinthH * 0.5 - 4.2;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    bch.add(plinth);
+
+    const ledge = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.38, 3.25), stoneMat);
+    ledge.position.y = 6.85;
+    ledge.castShadow = true;
+    bch.add(ledge);
+
+    // Tall gently tapered square red-brick shaft (6.8m -> 24.3m)
+    const bShaftH = 17.5;
+    const bShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.62, bShaftH, 4), redBrickMat);
+    bShaft.rotation.y = Math.PI / 4;
+    bShaft.position.y = 6.8 + bShaftH * 0.5;
+    bShaft.castShadow = true;
+    bShaft.receiveShadow = true;
+    bch.add(bShaft);
+
+    // Two pale dressed Cotswold stone horizontal stringcourse bands
+    for (const bandY of [13.2, 22.8]) {
+      const t = (bandY - 6.8) / bShaftH;
+      const sideLen = (1.62 + (1.12 - 1.62) * t) * Math.SQRT2 + 0.16;
+      const stoneBand = new THREE.Mesh(new THREE.BoxGeometry(sideLen, 0.34, sideLen), stoneMat);
+      stoneBand.position.y = bandY;
+      bch.add(stoneBand);
+    }
+
+    // Corbelled red-brick & dark stone cornice cap (24.3m -> 25.3m) + lightning finial
+    const bCap1 = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.5, 2.15), redBrickMat);
+    bCap1.position.y = 24.55;
+    bCap1.castShadow = true;
+    bch.add(bCap1);
+
+    const bCap2 = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.42, 2.38), stoneMat);
+    bCap2.position.y = 25.0;
+    bCap2.castShadow = true;
+    bch.add(bCap2);
+
+    const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 1.5, 6), ironMat);
+    finial.position.set(0.85, 25.9, 0.85);
+    bch.add(finial);
+
+    group.add(bch);
+  }
+
+  // Animated 1855 Ferrabee Overshot Iron Waterwheel at Dunkirk Mill Museum
+  const wheelGroup = new THREE.Group();
+  const wheelSpin = new THREE.Group();
+  const ww = site.waterwheel;
+  wheelGroup.position.set(ww.x, ww.y + 2.3, ww.z);
+  wheelGroup.rotation.y = 0.52;
+
+  const timberMat = new THREE.MeshStandardMaterial({
+    color: 0x5c432c,
+    roughness: 0.85,
+  });
+
+  const radius = 2.05;
+  const wheelWidth = 1.65;
+  for (const side of [-wheelWidth * 0.45, wheelWidth * 0.45]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.09, 10, 28), ironMat);
+    rim.position.z = side;
+    rim.castShadow = true;
+    wheelSpin.add(rim);
+
+    for (let s = 0; s < 8; s++) {
+      const ang = (s / 8) * Math.PI * 2;
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.08, radius * 2, 0.07), ironMat);
+      spoke.rotation.z = ang;
+      spoke.position.z = side;
+      wheelSpin.add(spoke);
+    }
+  }
+
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, wheelWidth + 1.1, 12), ironMat);
+  axle.rotation.x = Math.PI / 2;
+  wheelSpin.add(axle);
+
+  for (let p = 0; p < 16; p++) {
+    const ang = (p / 16) * Math.PI * 2;
+    const paddle = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, wheelWidth * 0.92), timberMat);
+    paddle.position.set(Math.cos(ang) * (radius - 0.1), Math.sin(ang) * (radius - 0.1), 0);
+    paddle.rotation.z = ang + 0.35;
+    paddle.castShadow = true;
+    wheelSpin.add(paddle);
+  }
+
+  wheelGroup.add(wheelSpin);
+
+  const pitWall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.8, 0.9), stoneMat);
+  pitWall.position.set(0, -0.4, -wheelWidth * 0.72);
+  pitWall.castShadow = true;
+  pitWall.receiveShadow = true;
+  wheelGroup.add(pitWall);
+
+  const launder = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 1.05), timberMat);
+  launder.position.set(-1.6, radius + 0.35, 0);
+  launder.castShadow = true;
+  wheelGroup.add(launder);
+
+  group.add(wheelGroup);
+
+  // -------------------------------------------------------------------------
+  // Twinkling 3D HDR Christmas Fairy Lights in Select Mill & Cottage Windows
+  // -------------------------------------------------------------------------
+  const christmasGroup = new THREE.Group();
+  christmasGroup.name = 'ChristmasWindowLights';
+  christmasGroup.visible = false;
+  group.add(christmasGroup);
+
+  const winBulbPos: [number, number, number][] = [];
+  const winBulbCol: [number, number, number][] = [];
+
+  const addWindowFairyString = (
+    wing: WingData,
+    bayIdx: number,
+    baysTotal: number,
+    storeyIdx: number,
+    side: -1 | 1,
+    seedBase: number,
+    withTreeAccent = false
+  ) => {
+    const bayW = wing.length / Math.max(1, baysTotal);
+    const floorH = wing.eaveH / Math.max(1, wing.storeys);
+    const cxLocal = -wing.length * 0.5 + (bayIdx + 0.5) * bayW;
+    const cyLocal = storeyIdx * floorH + floorH * 0.52;
+    const czLocal = side * (wing.width * 0.5 + 0.16);
+    const spanW = Math.min(1.55, bayW * 0.56);
+
+    const ca = Math.cos(wing.angle);
+    const sa = Math.sin(wing.angle);
+    const pushBulb = (lx: number, ly: number, lz: number, col: [number, number, number]) => {
+      const wx = wing.cx + lx * ca - lz * sa;
+      const wy = wing.baseY + ly;
+      const wz = wing.cz + lx * sa + lz * ca;
+      winBulbPos.push([wx, wy, wz]);
+      winBulbCol.push(col);
+    };
+
+    const multiPalette: [number, number, number][] = [
+      [1.0, 0.05, 0.05], // crimson red
+      [0.04, 0.96, 0.16], // emerald green
+      [0.08, 0.36, 1.0], // royal blue
+      [1.0, 0.68, 0.02], // rich gold
+      [0.95, 0.06, 0.88], // vivid magenta
+      [0.05, 0.88, 1.0], // ice cyan
+    ];
+
+    const bulbs = 9;
+    for (let b = 0; b < bulbs; b++) {
+      const u = b / (bulbs - 1) - 0.5;
+      const lx = cxLocal + u * spanW;
+      const arch = Math.cos(u * Math.PI) * 0.28 - 0.06;
+      const ly = cyLocal + arch;
+      const col = multiPalette[(seedBase + b) % multiPalette.length];
+      pushBulb(lx, ly, czLocal, col);
+    }
+
+    // Cozy miniature glowing Christmas tree silhouette at bottom-center of window
+    if (withTreeAccent) {
+      const baseLy = storeyIdx * floorH + floorH * 0.24;
+      pushBulb(cxLocal - 0.22, baseLy + 0.05, czLocal, [0.04, 0.96, 0.18]);
+      pushBulb(cxLocal + 0.22, baseLy + 0.05, czLocal, [0.04, 0.96, 0.18]);
+      pushBulb(cxLocal - 0.12, baseLy + 0.30, czLocal, [1.0, 0.06, 0.06]);
+      pushBulb(cxLocal + 0.12, baseLy + 0.30, czLocal, [0.04, 0.96, 0.18]);
+      pushBulb(cxLocal, baseLy + 0.56, czLocal, [1.0, 0.72, 0.02]); // star topper
+    }
+  };
+
+  for (const bldg of site.buildings) {
+    if (bldg.role === 'mill_main') {
+      const targetWings = bldg.id === 1105163846 ? dunkirkMainWings : bldg.wings;
+      // Decorate garden-facing, courtyard-facing, and Walkers Mill North windows
+      const picks: [number, number, number, -1 | 1, boolean][] = [
+        [0, 2, 2, 1, false],
+        [0, 5, 1, -1, false],
+        [0, 8, 2, 1, true],
+        [1, 3, 2, 1, true],
+        [1, 7, 1, -1, false],
+        [1, 11, 2, 1, false],
+        [2, 1, 1, -1, true],
+        [3, 1, 2, -1, false],
+        [3, 3, 2, 1, false],
+        [4, 2, 2, -1, true],
+        [4, 5, 1, -1, false],
+        [4, 3, 2, 1, false],
+        [5, 1, 2, -1, false],
+        [6, 1, 2, 1, false],
+      ];
+      picks.forEach(([wIdx, bay, storey, side, treeAcc], pIdx) => {
+        const wing = targetWings[wIdx];
+        if (!wing) return;
+        const bays = Math.max(1, Math.round(wing.length / 2.85));
+        addWindowFairyString(
+          wing,
+          Math.min(bays - 1, bay),
+          bays,
+          Math.min(wing.storeys - 1, storey),
+          side,
+          100 + pIdx * 17,
+          treeAcc
+        );
+      });
+    } else if (bldg.role === 'mill_georgian' && bldg.wings[0]) {
+      const w = bldg.wings[0];
+      const bays = Math.max(1, Math.round(w.length / 2.85));
+      addWindowFairyString(w, 1, bays, 2, 1, 301, true);
+      addWindowFairyString(w, Math.max(0, bays - 2), bays, 3, -1, 319, false);
+    } else if (bldg.role === 'historic_house' && bldg.wings[0]) {
+      const w = bldg.wings[0];
+      const bays = Math.max(1, Math.round(w.length / 3.2));
+      addWindowFairyString(w, 1, bays, 1, 1, 405, false);
+      addWindowFairyString(w, Math.max(0, bays - 2), bays, 1, -1, 421, false);
+    }
+  }
+
+  const christmasTimeUniform = { value: 0 };
+  if (winBulbPos.length > 0) {
+    const bulbGeom = new THREE.SphereGeometry(0.17, 7, 7);
+    const colFloats = new Float32Array(winBulbCol.length * 3);
+    winBulbCol.forEach(([r, g, b], idx) => {
+      colFloats[idx * 3] = r;
+      colFloats[idx * 3 + 1] = g;
+      colFloats[idx * 3 + 2] = b;
+    });
+    bulbGeom.setAttribute('aBulbColor', new THREE.InstancedBufferAttribute(colFloats, 3));
+
+    const winLightMat = new THREE.ShaderMaterial({
+      toneMapped: false,
+      uniforms: {
+        uTime: christmasTimeUniform,
+      },
+      vertexShader: /* glsl */ `
+        attribute vec3 aBulbColor;
+        uniform float uTime;
+        varying vec3 vCol;
+        varying float vTwinkle;
+        void main() {
+          #ifdef USE_INSTANCING
+            vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vec4 centerWp = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          #else
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vec4 centerWp = wp;
+          #endif
+          vCol = aBulbColor;
+          float phase = centerWp.x * 3.1 + centerWp.y * 5.7 + centerWp.z * 2.3;
+          vTwinkle = 0.5 + 0.5 * sin(uTime * 2.8 + phase);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vCol;
+        varying float vTwinkle;
+        void main() {
+          gl_FragColor = vec4(vCol * (0.95 + 0.45 * vTwinkle), 1.0);
+        }
+      `,
+    });
+
+    const winMesh = new THREE.InstancedMesh(bulbGeom, winLightMat, winBulbPos.length);
+    const dummy = new THREE.Object3D();
+    winBulbPos.forEach(([x, y, z], idx) => {
+      dummy.position.set(x, y, z);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      winMesh.setMatrixAt(idx, dummy.matrix);
+    });
+    winMesh.instanceMatrix.needsUpdate = true;
+    christmasGroup.add(winMesh);
+  }
+
+  const dayTint = new THREE.Color(0xffffff);
+  const stoneNightTint = new THREE.Color(0x8c98ad);
+  const brickRoofNightTint = new THREE.Color(0x7e8a9e);
+
+  return {
+    group,
+    setWindowGlow: (intensity: number) => {
+      const val = Math.max(0.08, intensity);
+      for (const entry of facadeEntries) {
+        entry.mat.emissiveIntensity = val;
+      }
+    },
+    setWindowOccupancy: (occupancy: number) => {
+      windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);
+    },
+    setNightFactor: (nightFactor: number) => {
+      const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+      stoneMat.color.copy(dayTint).lerp(stoneNightTint, nf);
+      dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
+      redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
+      roofMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
+      for (const entry of facadeEntries) {
+        entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
+      }
+    },
+    setSnowCover: (amount: number) => {
+      roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);
+    },
+    setChristmasMode: (enabled: boolean) => {
+      christmasGroup.visible = enabled;
+      for (const entry of facadeEntries) {
+        entry.mat.emissiveMap = enabled ? entry.christmasEmissiveMap : entry.normalEmissiveMap;
+        entry.mat.emissive.setHex(enabled ? 0xffffff : 0xffb866);
+        entry.mat.needsUpdate = true;
+      }
+    },
+    updateChristmas: (elapsed: number) => {
+      if (christmasGroup.visible) {
+        christmasTimeUniform.value = elapsed;
+      }
+    },
+    updateWaterwheel: (dt: number) => {
+      wheelSpin.rotation.z -= dt * 0.55;
+    },
+  };
+}

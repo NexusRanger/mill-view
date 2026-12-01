@@ -1,0 +1,30 @@
+{
+  "name": "Dunkirk Mills, Inchbrook / Nailsworth",
+  "postcode": "GL5 5HH",
+  "widthM": 360,
+  "depthM": 400,
+  "gridCols": 361,
+  "gridRows": 401,
+  "baseDatumM": 51.0,
+  "minRelY": 0.65,
+  "maxRelY": 56.02,
+  "originE": 384490.0,
+  "originN": 200430.0,
+  "anchorLat": 51.703162,
+  "anchorLon": -2.225936,
+  "aerialSize": [
+    3600,
+    4000
+  ],
+  "counts": {
+    "buildings": 42,
+    "trees": 667,
+    "bushes": 434,
+    "grass": 2278,
+    "streams": 10,
+    "walls": 1,
+    "hedges": 0,
+    "pois": 7
+  },
+  "attribution": "DEFRA / Environment Agency 1m LiDAR (OGL v3.0) \u00b7 OpenStreetMap \u00b7 Esri World Imagery"
+}

@@ -1,0 +1,748 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import './style.css';
+import { ensurePasswordUnlocked } from './auth';
+import { buildBuildings } from './buildings';
+import { buildLandscape } from './landscape';
+import { buildLighting } from './lighting';
+import { buildTerrain } from './terrain';
+import type { CameraPreset, Metadata, PoiData, Season, SiteData, WeatherState } from './types';
+import { createUI } from './ui';
+import { DEFAULT_WEATHER, PRESET_WEATHERS, fetchLiveWeatherAtDunkirk } from './weather';
+
+const PRESETS: CameraPreset[] = [
+  {
+    id: 'mill-gardens',
+    label: 'Mill & Gardens',
+    position: [-96, 42, -6],
+    target: [-18, 12, -88],
+  },
+  {
+    id: 'overview',
+    label: 'Overview',
+    position: [-145, 92, 110],
+    target: [-10, 10, -42],
+  },
+  {
+    id: 'georgian-mill',
+    label: 'Georgian Mill',
+    position: [-112, 34, -34],
+    target: [-52, 11, -74],
+  },
+  {
+    id: 'mill-pond',
+    label: 'Mill Pond',
+    position: [154, 28, 166],
+    target: [72, 7, 52],
+  },
+  {
+    id: 'waterwheel',
+    label: 'Waterwheel & Stream',
+    position: [26, 22, -108],
+    target: [-18, 8, -130],
+  },
+  {
+    id: 'top-down',
+    label: 'Top-Down',
+    position: [-54, 268, 70],
+    target: [0, 5, -35],
+  },
+];
+
+async function init() {
+  const appRoot = document.getElementById('app')!;
+  const urlParams = new URLSearchParams(window.location.search);
+  const isCastTv = urlParams.get('cast') === '1';
+  if (isCastTv) {
+    document.body.classList.add('cast-tv-mode');
+  }
+  await ensurePasswordUnlocked(appRoot, isCastTv);
+
+  let castPerfMode = isCastTv;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(castPerfMode ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  appRoot.appendChild(renderer.domElement);
+
+  const uiRoot = document.createElement('div');
+  appRoot.appendChild(uiRoot);
+
+  const scene = new THREE.Scene();
+
+  // Image-Based Lighting for photorealistic window glass & slate reflections
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.52;
+  pmrem.dispose();
+
+  const paramPreset = urlParams.get('preset');
+  const initialPreset =
+    (isCastTv && paramPreset ? PRESETS.find((p) => p.id === paramPreset) : undefined) ?? PRESETS[0];
+  let activePresetId = initialPreset.id;
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.8, 2200);
+  camera.position.set(...initialPreset.position);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.065;
+  controls.maxPolarAngle = Math.PI * 0.475;
+  controls.minDistance = 18;
+  controls.maxDistance = 420;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 1.1; // +100% auto-orbit speed
+  controls.target.set(...initialPreset.target);
+  controls.update();
+
+  // Filmic post-processing with subtle bloom for sunlit water & warm evening windows
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.22,
+    0.55,
+    0.84
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+
+  // Fetch data in parallel
+  const texLoader = new THREE.TextureLoader();
+  const [metadata, site, dtmBuf, aerialTex] = await Promise.all([
+    fetch('./data/metadata.json').then((r) => r.json() as Promise<Metadata>),
+    fetch('./data/site.json').then((r) => r.json() as Promise<SiteData>),
+    fetch('./data/dtm.bin').then((r) => r.arrayBuffer()),
+    texLoader.loadAsync('./data/aerial.jpg'),
+  ]);
+
+  const dtmData = new Float32Array(dtmBuf);
+
+  const lighting = buildLighting(scene, isCastTv);
+  const terrain = buildTerrain(
+    metadata,
+    dtmData,
+    aerialTex,
+    renderer.capabilities.getMaxAnisotropy()
+  );
+  scene.add(terrain.group);
+
+  const buildings = buildBuildings(site, terrain.sampleY);
+  scene.add(buildings.group);
+
+  const landscape = buildLandscape(site, terrain.sampleY);
+  scene.add(landscape.group);
+
+  let currentHour = 16.5; // Winter Dusk at 51.7°N
+  let currentSeason: Season = 'winter';
+  let currentWeather: WeatherState = { ...DEFAULT_WEATHER };
+  let savedManualState: { hour: number; season: Season; weather: WeatherState } | null = null;
+  let lastWindowGlow = 0;
+  let christmasMode = false;
+
+  const makeSunnySnowWeather = (): WeatherState => ({
+    condition: 'clear',
+    cloudCover: 0.04,
+    windSpeedKmh: 7,
+    precipIntensity: 0,
+    isSnow: true,
+    isSunny: true,
+    fogBoost: 0.02,
+    label: 'Sunny Snow',
+    isLiveNow: false,
+  });
+
+  if (isCastTv) {
+    const ph = Number(urlParams.get('hour'));
+    if (!Number.isNaN(ph) && ph >= 0 && ph < 24) currentHour = ph;
+    const ps = urlParams.get('season');
+    if (ps === 'spring' || ps === 'summer' || ps === 'autumn' || ps === 'winter') {
+      currentSeason = ps;
+    }
+    const pxmas = urlParams.get('xmas') === '1';
+    christmasMode = pxmas;
+    buildings.setChristmasMode(pxmas);
+    landscape.setChristmasMode(pxmas);
+    const pw = urlParams.get('weather');
+    if (pw === 'sunny-snow') {
+      currentWeather = makeSunnySnowWeather();
+    } else if (pw === 'sun' || pw === 'clear' || pw === 'mist' || pw === 'rain' || pw === 'snow') {
+      currentWeather = { ...PRESET_WEATHERS[pw], isLiveNow: false };
+    }
+  }
+
+  let snowCover = currentWeather.isSnow || christmasMode ? 1.0 : 0.0;
+  let rainWetness = !currentWeather.isSnow && currentWeather.precipIntensity > 0.05 ? 1.0 : 0.0;
+  let castSender: ((msg: string) => void) | null = null;
+  const pushCastState = () => {
+    castSender?.(
+      JSON.stringify({
+        presetId: activePresetId,
+        hour: currentHour,
+        season: currentSeason,
+        weather: currentWeather,
+        christmasMode,
+      })
+    );
+  };
+
+  const computeWindowOccupancy = (hour: number, isChristmas: boolean): number => {
+    if (isChristmas) return 0.94;
+    const h = ((hour % 24) + 24) % 24;
+    const knots: [number, number][] = [
+      [0.0, 0.34],
+      [2.0, 0.16],
+      [4.0, 0.12],
+      [5.5, 0.18],
+      [7.0, 0.56],
+      [8.5, 0.48],
+      [11.0, 0.26],
+      [15.0, 0.32],
+      [17.0, 0.72],
+      [19.5, 0.92],
+      [21.0, 0.94],
+      [22.5, 0.74],
+      [24.0, 0.34],
+    ];
+    for (let i = 0; i < knots.length - 1; i++) {
+      const [h0, v0] = knots[i];
+      const [h1, v1] = knots[i + 1];
+      if (h >= h0 && h <= h1) {
+        const t = THREE.MathUtils.clamp((h - h0) / (h1 - h0), 0, 1);
+        const s = t * t * (3 - 2 * t);
+        return v0 + (v1 - v0) * s;
+      }
+    }
+    return 0.5;
+  };
+
+  landscape.setSeason(currentSeason);
+  terrain.setSeason(currentSeason);
+  terrain.setSnowCover(snowCover);
+  buildings.setSnowCover(snowCover);
+  terrain.setWetness(rainWetness);
+  landscape.setWetness(rainWetness);
+
+  const applyAtmosphere = (): number => {
+    const { windowGlow, nightFactor, fogColor, fogDensity } = lighting.setAtmosphere(
+      currentHour,
+      currentSeason,
+      currentWeather
+    );
+    lastWindowGlow = windowGlow;
+    const dayEnv = currentWeather.isSunny ? 0.24 : 0.52;
+    scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, 0.16, nightFactor);
+    buildings.setWindowGlow(windowGlow);
+    buildings.setWindowOccupancy(computeWindowOccupancy(currentHour, christmasMode));
+    buildings.setNightFactor(nightFactor);
+    terrain.setNightFactor(nightFactor);
+    landscape.setAtmosphere(
+      nightFactor,
+      fogColor,
+      fogDensity,
+      currentWeather.cloudCover,
+      currentWeather.fogBoost
+    );
+    return nightFactor;
+  };
+  applyAtmosphere();
+
+  const millWingPois: PoiData[] = [
+    {
+      id: 'coopers',
+      title: 'Coopers',
+      subtitle: 'South Mill Wing · Dunkirk Mills',
+      description:
+        'South end of Dunkirk Mill, originally built by John & Joseph Cooper, featuring tall twin five-storey Cotswold stone gables and the small hipped south extension.',
+      x: 6.0,
+      y: 22.8,
+      z: -57.1,
+      camOffset: [-34, 18, 44],
+    },
+    {
+      id: 'middlemoor',
+      title: 'Middlemoor',
+      subtitle: 'Central Mill Range · Dunkirk Mills',
+      description:
+        'Central five-storey Cotswold stone range directly below the tall octagonal stone chimney, named after early clothier Richard Middlemore.',
+      x: -8.6,
+      y: 22.8,
+      z: -81.1,
+      camOffset: [-48, 22, 34],
+    },
+    {
+      id: 'playnes',
+      title: 'Playnes',
+      subtitle: 'North-Front Mill Range · Dunkirk Mills',
+      description:
+        'Front Cotswold stone range extending north beyond the projecting courtyard block and main chimney, built by the Playne family in 1818.',
+      x: -24.2,
+      y: 22.8,
+      z: -109.0,
+      camOffset: [-52, 24, 24],
+    },
+    {
+      id: 'walkers',
+      title: 'Walkers',
+      subtitle: 'North-East Red-Brick Wing · Dunkirk Mills',
+      description:
+        'Victorian red-brick north-east wing and tall square brick chimney around the north corner, formerly W. Walker & Sons hosiery mill.',
+      x: -17.5,
+      y: 20.6,
+      z: -136.3,
+      camOffset: [-42, 16, 4],
+    },
+  ];
+
+  const displayPois: PoiData[] = [
+    ...millWingPois,
+    ...site.pois
+      .filter((p) => p.id !== 'dunkirk-mill')
+      .map((p) =>
+        p.id === 'mill-museum' ? { ...p, x: -17.6, y: 10.6, z: -129.0 } : p
+      ),
+    {
+      id: 'visitor-car-park',
+      title: 'Visitor Car Park',
+      subtitle: 'North Site Entrance · Dunkirk Mills',
+      description:
+        'Parking area at the northern end of the Dunkirk Mills site beside the tennis court and north access drive.',
+      x: -76.0,
+      y: 5.0,
+      z: -182.0,
+      camOffset: [-16, 22, 34],
+    },
+  ];
+
+  // Smooth camera flight state
+  interface FlightState {
+    active: boolean;
+    t: number;
+    duration: number;
+    fromPos: THREE.Vector3;
+    toPos: THREE.Vector3;
+    fromTarget: THREE.Vector3;
+    toTarget: THREE.Vector3;
+  }
+
+  const flight: FlightState = {
+    active: false,
+    t: 0,
+    duration: 1.15,
+    fromPos: new THREE.Vector3(),
+    toPos: new THREE.Vector3(),
+    fromTarget: new THREE.Vector3(),
+    toTarget: new THREE.Vector3(),
+  };
+
+  const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
+    flight.fromPos.copy(camera.position);
+    flight.toPos.set(...pos);
+    flight.fromTarget.copy(controls.target);
+    flight.toTarget.set(...target);
+    flight.t = 0;
+    flight.duration = duration;
+    flight.active = true;
+  };
+
+  const selectPresetCamera = (preset: CameraPreset) => {
+    activePresetId = preset.id;
+    if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
+      const curDx = camera.position.x - controls.target.x;
+      const curDz = camera.position.z - controls.target.z;
+      const curHoriz = Math.hypot(curDx, curDz);
+      if (curHoriz > 4.0) {
+        const presetHoriz = Math.hypot(
+          preset.position[0] - preset.target[0],
+          preset.position[2] - preset.target[2]
+        );
+        const destX = preset.target[0] + (curDx / curHoriz) * presetHoriz;
+        const destZ = preset.target[2] + (curDz / curHoriz) * presetHoriz;
+        const minDestY = terrain.sampleY(destX, destZ) + 6.0;
+        const destY = Math.max(preset.position[1], minDestY);
+        flyTo([destX, destY, destZ], preset.target);
+        return;
+      }
+    }
+    flyTo(preset.position, preset.target);
+  };
+
+  const ui = createUI(
+    uiRoot,
+    metadata,
+    PRESETS,
+    displayPois,
+    {
+      onTimeChange: (hour) => {
+        currentHour = hour;
+        currentWeather = { ...currentWeather, isLiveNow: false };
+        const nightFactor = applyAtmosphere();
+        if (currentWeather.isSunny && nightFactor > 0.35) {
+          currentWeather = currentWeather.isSnow
+            ? { ...PRESET_WEATHERS.snow, isLiveNow: false }
+            : { ...PRESET_WEATHERS.clear, isLiveNow: false };
+          applyAtmosphere();
+          ui.syncState(currentHour, currentSeason, currentWeather);
+        }
+        pushCastState();
+      },
+      onSeasonChange: (season) => {
+        currentSeason = season;
+        if (season !== 'winter') {
+          if (christmasMode) {
+            christmasMode = false;
+            buildings.setChristmasMode(false);
+            landscape.setChristmasMode(false);
+            ui.setChristmasActive(false);
+          }
+          if (currentWeather.isSnow) {
+            currentWeather = currentWeather.isSunny
+              ? { ...PRESET_WEATHERS.sun, isLiveNow: false }
+              : { ...PRESET_WEATHERS.clear, isLiveNow: false };
+          } else {
+            currentWeather = { ...currentWeather, isLiveNow: false };
+          }
+        } else {
+          currentWeather = { ...currentWeather, isLiveNow: false };
+        }
+        landscape.setSeason(season);
+        terrain.setSeason(season);
+        applyAtmosphere();
+        ui.syncState(currentHour, currentSeason, currentWeather);
+        pushCastState();
+      },
+      onWeatherPreset: (presetKey) => {
+        if (presetKey === 'sun') {
+          if (christmasMode) {
+            christmasMode = false;
+            buildings.setChristmasMode(false);
+            landscape.setChristmasMode(false);
+            ui.setChristmasActive(false);
+          }
+          if (currentWeather.isSnow && currentWeather.isSunny) {
+            currentWeather = { ...PRESET_WEATHERS.snow, isLiveNow: false };
+          } else if (currentWeather.isSnow) {
+            currentWeather = makeSunnySnowWeather();
+            currentSeason = 'winter';
+            if (currentHour < 8.0 || currentHour > 16.25) currentHour = 13.5;
+          } else {
+            currentWeather = { ...PRESET_WEATHERS.sun, isLiveNow: false };
+            if (currentHour < 8.0 || currentHour > 16.25) currentHour = 13.5;
+          }
+        } else if (presetKey === 'snow') {
+          if (currentSeason !== 'winter') {
+            currentSeason = 'winter';
+            landscape.setSeason('winter');
+            terrain.setSeason('winter');
+          }
+          if (currentWeather.isSunny && currentWeather.isSnow) {
+            currentWeather = { ...PRESET_WEATHERS.sun, isLiveNow: false };
+          } else if (currentWeather.isSunny) {
+            currentWeather = makeSunnySnowWeather();
+          } else {
+            currentWeather = { ...PRESET_WEATHERS.snow, isLiveNow: false };
+          }
+        } else {
+          currentWeather = { ...PRESET_WEATHERS[presetKey], isLiveNow: false };
+        }
+        applyAtmosphere();
+        ui.syncState(currentHour, currentSeason, currentWeather);
+        pushCastState();
+      },
+      onNowToggle: async (enabled) => {
+        if (!enabled) {
+          if (savedManualState) {
+            currentHour = savedManualState.hour;
+            currentSeason = savedManualState.season;
+            currentWeather = { ...savedManualState.weather, isLiveNow: false };
+            savedManualState = null;
+          } else {
+            currentWeather = { ...currentWeather, isLiveNow: false };
+          }
+          landscape.setSeason(currentSeason);
+          terrain.setSeason(currentSeason);
+          applyAtmosphere();
+          ui.syncState(currentHour, currentSeason, currentWeather);
+          pushCastState();
+          return;
+        }
+
+        savedManualState = {
+          hour: currentHour,
+          season: currentSeason,
+          weather: { ...currentWeather, isLiveNow: false },
+        };
+        christmasMode = false;
+        buildings.setChristmasMode(false);
+        landscape.setChristmasMode(false);
+        ui.setChristmasActive(false);
+
+        const live = await fetchLiveWeatherAtDunkirk();
+        currentHour = live.hour;
+        currentSeason = live.season;
+        currentWeather = live.weather;
+        landscape.setSeason(currentSeason);
+        terrain.setSeason(currentSeason);
+        applyAtmosphere();
+        const sLabel = currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1);
+        ui.syncState(
+          currentHour,
+          currentSeason,
+          currentWeather,
+          `Live · ${live.timeStr} UK · ${sLabel} · ${currentWeather.label}`
+        );
+        pushCastState();
+      },
+      onChristmasToggle: (enabled) => {
+        christmasMode = enabled;
+        buildings.setChristmasMode(enabled);
+        landscape.setChristmasMode(enabled);
+        if (enabled) {
+          currentSeason = 'winter';
+          currentHour = 21.5;
+          currentWeather = {
+            ...PRESET_WEATHERS.snow,
+            precipIntensity: 1.0,
+            windSpeedKmh: 16,
+            fogBoost: 0.48,
+            label: 'Heavy Christmas Snow',
+            isLiveNow: false,
+          };
+          landscape.setSeason('winter');
+          terrain.setSeason('winter');
+          applyAtmosphere();
+          ui.syncState(
+            currentHour,
+            currentSeason,
+            currentWeather,
+            'Christmas · Heavy Snow Night'
+          );
+        } else {
+          if (currentWeather.label.includes('Christmas Snow')) {
+            currentWeather = { ...DEFAULT_WEATHER };
+          }
+          applyAtmosphere();
+          ui.syncState(currentHour, currentSeason, currentWeather);
+        }
+        pushCastState();
+      },
+      onPresetSelect: (preset) => {
+        selectPresetCamera(preset);
+        pushCastState();
+      },
+      onPoiSelect: (poi: PoiData) => {
+        const dest: [number, number, number] = [
+          poi.x + poi.camOffset[0],
+          poi.y + poi.camOffset[1],
+          poi.z + poi.camOffset[2],
+        ];
+        flyTo(dest, [poi.x, poi.y - 2.0, poi.z], 1.1);
+      },
+      onToggleTrees: (visible) => landscape.setTreesVisible(visible),
+      onToggleAerial: (visible) => terrain.setAerialVisible(visible),
+      onToggleAutoOrbit: (enabled) => {
+        controls.autoRotate = enabled;
+        controls.autoRotateSpeed = 1.1;
+      },
+      onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
+      onToggleTraffic: (visible) => landscape.setTrafficVisible(visible),
+      getCastUrl: () => {
+        const u = new URL(window.location.href);
+        u.searchParams.set('cast', '1');
+        u.searchParams.set('preset', activePresetId);
+        u.searchParams.set('hour', currentHour.toFixed(2));
+        u.searchParams.set('season', currentSeason);
+        u.searchParams.set('xmas', christmasMode ? '1' : '0');
+        const wk =
+          currentWeather.isSunny && currentWeather.isSnow
+            ? 'sunny-snow'
+            : currentWeather.isSnow
+            ? 'snow'
+            : currentWeather.isSunny
+            ? 'sun'
+            : currentWeather.condition === 'fog'
+            ? 'mist'
+            : currentWeather.condition === 'rain' ||
+              currentWeather.condition === 'heavy_rain' ||
+              currentWeather.condition === 'storm'
+            ? 'rain'
+            : 'clear';
+        u.searchParams.set('weather', wk);
+        return u.toString();
+      },
+      onCastActiveChange: (active, send) => {
+        castPerfMode = active || isCastTv;
+        castSender = active ? send ?? null : null;
+        renderer.setPixelRatio(castPerfMode ? 1 : Math.min(window.devicePixelRatio, 2));
+        if (active && send) pushCastState();
+      },
+    },
+    {
+      presetId: initialPreset.id,
+      hour: currentHour,
+      season: currentSeason,
+      autoOrbit: true,
+      weather: currentWeather,
+    }
+  );
+
+  if (isCastTv) {
+    interface ReceiverConn {
+      onmessage: ((ev: { data: string }) => void) | null;
+    }
+    const presentation = (
+      navigator as unknown as {
+        presentation?: {
+          receiver?: {
+            connectionList: Promise<{
+              connections: ReceiverConn[];
+              onconnectionavailable: ((ev: { connection: ReceiverConn }) => void) | null;
+            }>;
+          };
+        };
+      }
+    ).presentation;
+    const wireReceiverConn = (conn: ReceiverConn) => {
+      conn.onmessage = (ev) => {
+        try {
+          const data = JSON.parse(ev.data) as {
+            presetId?: string;
+            hour?: number;
+            season?: Season;
+            weather?: WeatherState;
+            christmasMode?: boolean;
+          };
+          if (typeof data.hour === 'number') currentHour = data.hour;
+          if (data.season) {
+            currentSeason = data.season;
+            landscape.setSeason(currentSeason);
+            terrain.setSeason(currentSeason);
+          }
+          if (typeof data.christmasMode === 'boolean') {
+            christmasMode = data.christmasMode;
+            buildings.setChristmasMode(christmasMode);
+            landscape.setChristmasMode(christmasMode);
+            ui.setChristmasActive(christmasMode);
+          }
+          if (data.weather) currentWeather = data.weather;
+          applyAtmosphere();
+          if (data.presetId && data.presetId !== activePresetId) {
+            const p = PRESETS.find((item) => item.id === data.presetId);
+            if (p) selectPresetCamera(p);
+          }
+        } catch {
+          // Ignore malformed cast payload
+        }
+      };
+    };
+    presentation?.receiver?.connectionList
+      .then((list) => {
+        list.connections.forEach(wireReceiverConn);
+        list.onconnectionavailable = (ev) => wireReceiverConn(ev.connection);
+      })
+      .catch(() => undefined);
+  }
+
+  ui.setLoadingProgress(100, 'Ready');
+  setTimeout(() => ui.hideLoading(), 220);
+
+  controls.addEventListener('start', () => {
+    flight.active = false;
+    ui.hideHint();
+  });
+
+  window.addEventListener('resize', () => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    composer.setSize(w, h);
+    bloomPass.setSize(w, h);
+  });
+
+  const clock = new THREE.Clock();
+  const halfW = metadata.widthM * 0.5 - 10;
+  const halfD = metadata.depthM * 0.5 - 10;
+
+  const animate = () => {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.elapsedTime;
+
+    if (flight.active) {
+      flight.t = Math.min(1, flight.t + dt / flight.duration);
+      const s =
+        flight.t < 0.5
+          ? 4 * flight.t * flight.t * flight.t
+          : 1 - Math.pow(-2 * flight.t + 2, 3) / 2;
+      camera.position.lerpVectors(flight.fromPos, flight.toPos, s);
+      controls.target.lerpVectors(flight.fromTarget, flight.toTarget, s);
+      if (flight.t >= 1) flight.active = false;
+    }
+
+    controls.update();
+
+    controls.target.x = THREE.MathUtils.clamp(controls.target.x, -halfW, halfW);
+    controls.target.z = THREE.MathUtils.clamp(controls.target.z, -halfD, halfD);
+    const groundAtTarget = terrain.sampleY(controls.target.x, controls.target.z);
+    controls.target.y = THREE.MathUtils.clamp(controls.target.y, groundAtTarget + 1.0, 95);
+
+    const groundAtCam = terrain.sampleY(camera.position.x, camera.position.z);
+    if (camera.position.y < groundAtCam + 2.2) {
+      camera.position.y = groundAtCam + 2.2;
+    }
+
+    const snowTarget = currentWeather.isSnow || christmasMode ? 1.0 : 0.0;
+    if (Math.abs(snowTarget - snowCover) > 0.001) {
+      snowCover += (snowTarget - snowCover) * Math.min(1, dt * 1.4);
+      if (Math.abs(snowTarget - snowCover) < 0.004) snowCover = snowTarget;
+      terrain.setSnowCover(snowCover);
+      buildings.setSnowCover(snowCover);
+    }
+
+    const wetTarget =
+      !currentWeather.isSnow && currentWeather.precipIntensity > 0.05
+        ? Math.min(1.0, currentWeather.precipIntensity * 1.4)
+        : 0.0;
+    if (Math.abs(wetTarget - rainWetness) > 0.001) {
+      rainWetness += (wetTarget - rainWetness) * Math.min(1, dt * 1.6);
+      if (Math.abs(wetTarget - rainWetness) < 0.004) rainWetness = wetTarget;
+      terrain.setWetness(rainWetness);
+      landscape.setWetness(rainWetness);
+    }
+
+    lighting.updateSky(elapsed, currentWeather);
+    landscape.update(
+      elapsed,
+      dt,
+      lighting.sunDir,
+      lastWindowGlow,
+      currentWeather,
+      camera.position,
+      controls.target
+    );
+    buildings.updateChristmas(elapsed);
+    buildings.updateWaterwheel(dt);
+    if (castPerfMode) {
+      renderer.render(scene, camera);
+    } else {
+      composer.render();
+    }
+    ui.updatePoiPositions(camera);
+  };
+
+  animate();
+}
+
+init().catch((err) => {
+  console.error('Failed to initialize Dunkirk Mills 3D:', err);
+});

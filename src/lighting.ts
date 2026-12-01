@@ -24,6 +24,8 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     uCloudTint: { value: new THREE.Color(0xedf2f7) },
     uTime: { value: 0 },
     uNightFactor: { value: 0 },
+    uSunnyBlue: { value: 0 },
+    uFluffyClouds: { value: 0 },
   };
 
   const skyMat = new THREE.ShaderMaterial({
@@ -49,6 +51,8 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
       uniform vec3 uCloudTint;
       uniform float uTime;
       uniform float uNightFactor;
+      uniform float uSunnyBlue;
+      uniform float uFluffyClouds;
       varying vec3 vWorldDir;
 
       float hash(vec2 p) {
@@ -85,7 +89,7 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
         // Soft Mie atmospheric scattering & warm-pearl valley horizon mist band
         float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
         float horizonBand = exp(-h * 9.5);
-        col = mix(col, uHorizonColor * 1.06 + uSunColor * 0.08, horizonBand * 0.42);
+        col = mix(col, uHorizonColor * 1.06 + uSunColor * 0.08, horizonBand * mix(0.42, 0.16, uSunnyBlue));
         float sunVis = (1.0 - uCloudCover * 0.78) * (1.0 - uNightFactor * 0.85);
         col += uSunColor * pow(sunDot, 5.0) * 0.16 * uSunGlow * sunVis;
         col += uSunColor * pow(sunDot, 20.0) * 0.28 * uSunGlow * sunVis;
@@ -107,6 +111,21 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
           vec3 cloudCol = mix(uCloudTint, uCloudTint * 0.62, smoothstep(0.45, 0.92, cNoise) * uCloudCover);
           cloudCol += uSunColor * pow(sunDot, 6.0) * 0.22 * (1.0 - uNightFactor);
           col = mix(col, cloudCol, cloudAlpha * (0.45 + 0.52 * uCloudCover));
+        }
+
+        // Fair-weather fluffy cumulus clouds in spring & summer sunshine
+        if (dir.y > 0.02 && uFluffyClouds > 0.01) {
+          vec2 puffUv = dir.xz / (dir.y + 0.22) * 1.12 + vec2(uTime * 0.0055, uTime * 0.0025);
+          float basePuff = fbm(puffUv);
+          float detailPuff = fbm(puffUv * 2.35 + vec2(4.2, -3.1));
+          float shape = basePuff * 0.72 + detailPuff * 0.28;
+          float alpha = smoothstep(0.52, 0.72, shape)
+                      * smoothstep(0.03, 0.16, dir.y)
+                      * uFluffyClouds * (1.0 - uNightFactor);
+          float topLit = smoothstep(0.48, 0.78, detailPuff);
+          vec3 puffCol = mix(vec3(0.76, 0.86, 0.96), vec3(1.0, 0.995, 0.985), topLit);
+          puffCol += uSunColor * pow(sunDot, 8.0) * 0.14;
+          col = mix(col, puffCol, clamp(alpha * 0.92, 0.0, 0.94));
         }
 
         if (dir.y < 0.0) {
@@ -197,17 +216,21 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
 
     const overcastMix = weather.cloudCover * 0.65 + weather.fogBoost * 0.35;
     const sunnyBoost = weather.isSunny ? dayFactor : 0.0;
+    const isSpringOrSummer = season === 'spring' || season === 'summer';
+    const blueSkyBoost = isSpringOrSummer && weather.isSunny ? dayFactor : 0.0;
+    skyUniforms.uSunnyBlue.value = blueSkyBoost;
+    skyUniforms.uFluffyClouds.value = blueSkyBoost;
 
     const zenithDay = new THREE.Color(season === 'winter' ? 0x5c7ea3 : 0x4278b4)
       .lerp(new THREE.Color(0x5d6773), overcastMix * 0.72)
-      .lerp(new THREE.Color(0x2867b2), sunnyBoost * 0.55);
+      .lerp(new THREE.Color(0x2867b2), sunnyBoost * 0.55)
+      .lerp(new THREE.Color(season === 'summer' ? 0x1659c2 : 0x2268cc), blueSkyBoost * 0.82);
     const zenithDusk = new THREE.Color(0x212c4a).lerp(new THREE.Color(0x313844), overcastMix * 0.5);
     const zenithNight = new THREE.Color(0x080f1d);
 
-    const horizonDay = new THREE.Color(season === 'autumn' ? 0xe3e4d6 : 0xd6e5dc).lerp(
-      new THREE.Color(0xa0aaa4),
-      overcastMix * 0.78
-    );
+    const horizonDay = new THREE.Color(season === 'autumn' ? 0xe3e4d6 : 0xd6e5dc)
+      .lerp(new THREE.Color(0xa0aaa4), overcastMix * 0.78)
+      .lerp(new THREE.Color(season === 'summer' ? 0x8cc4f4 : 0x9bcdf5), blueSkyBoost * 0.85);
     const horizonGold = new THREE.Color(0xe6ad74);
     const horizonDusk = new THREE.Color(0x5b615d);
     const horizonNight = new THREE.Color(0x101920);

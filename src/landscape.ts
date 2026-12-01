@@ -342,7 +342,8 @@ const SEASON_PALETTES: Record<Season, Record<TreeSpecies, number[]>> = {
 
 export function buildLandscape(
   site: SiteData,
-  sampleY: (x: number, z: number) => number
+  sampleY: (x: number, z: number) => number,
+  isCastTv = false
 ): LandscapeRig {
   const group = new THREE.Group();
   group.name = 'LandscapeGroup';
@@ -1256,7 +1257,7 @@ export function buildLandscape(
   }
 
   // 4,500+ Instanced 3D Multi-Blade Grass Tufts across verified green lawns & banks
-  const rawGrass = site.grass ?? [];
+  const rawGrass = isCastTv ? [] : site.grass ?? [];
   interface GrassEntry {
     x: number;
     z: number;
@@ -2004,7 +2005,7 @@ export function buildLandscape(
   // -------------------------------------------------------------------------
   // 7. 3D Falling Rain & Drifting Snow Systems
   // -------------------------------------------------------------------------
-  const rainCount = 1600;
+  const rainCount = isCastTv ? 800 : 1600;
   const rainPositions = new Float32Array(rainCount * 6); // 2 vertices per streak
   const rainSeeds = new Float32Array(rainCount * 3);
   for (let i = 0; i < rainCount; i++) {
@@ -2034,7 +2035,7 @@ export function buildLandscape(
   rainLines.frustumCulled = false;
   group.add(rainLines);
 
-  const snowCount = 4200;
+  const snowCount = isCastTv ? 1600 : 4200;
   const snowPositions = new Float32Array(snowCount * 3);
   const snowSeeds = new Float32Array(snowCount * 3);
   for (let i = 0; i < snowCount; i++) {

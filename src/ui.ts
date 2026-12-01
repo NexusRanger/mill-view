@@ -22,7 +22,8 @@ export interface UIActions {
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
   onToggleTraffic: (visible: boolean) => void;
-  onCastActiveChange: (active: boolean) => void;
+  getCastUrl: () => string;
+  onCastActiveChange: (active: boolean, send?: (msg: string) => void) => void;
 }
 
 export interface UIController {
@@ -94,10 +95,7 @@ export function createUI(
   const resetIdleTimer = () => {
     document.body.classList.remove('tv-idle');
     if (idleTimer !== null) window.clearTimeout(idleTimer);
-    if (
-      document.body.classList.contains('tv-fullscreen') ||
-      document.body.classList.contains('tv-cast-active')
-    ) {
+    if (document.body.classList.contains('tv-fullscreen')) {
       idleTimer = window.setTimeout(() => {
         document.body.classList.add('tv-idle');
       }, 3000);
@@ -109,7 +107,7 @@ export function createUI(
     fsBtn.innerHTML = isFs ? `${compressSvg}<span>Exit Fullscreen</span>` : `${expandSvg}<span>Fullscreen</span>`;
     if (isFs) {
       resetIdleTimer();
-    } else if (!document.body.classList.contains('tv-cast-active')) {
+    } else {
       document.body.classList.remove('tv-idle');
       if (idleTimer !== null) {
         window.clearTimeout(idleTimer);
@@ -387,27 +385,48 @@ export function createUI(
     weatherDashBtn.classList.toggle('hidden', !active);
   };
 
-  let castActive = false;
-  castBtn.addEventListener('click', () => {
-    castActive = !castActive;
-    castBtn.classList.toggle('active', castActive);
-    document.body.classList.toggle('tv-cast-active', castActive);
-    actions.onCastActiveChange(castActive);
-    if (castActive) {
-      liveStatus.textContent = 'TV Cast Mode · Menus auto-hide';
-      resetIdleTimer();
-    } else {
-      liveStatus.textContent = nowActive
-        ? 'Live · Active'
-        : `${currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1)} · ${formatHour(Number(timeSlider.value))} · ${weatherVal.textContent}`;
-      if (!document.body.classList.contains('tv-fullscreen')) {
-        document.body.classList.remove('tv-idle');
-        if (idleTimer !== null) {
-          window.clearTimeout(idleTimer);
-          idleTimer = null;
-        }
+  interface CastConnection {
+    onterminate: (() => void) | null;
+    onclose: (() => void) | null;
+    terminate?: () => void;
+    send?: (msg: string) => void;
+  }
+  interface CastRequestCtor {
+    new (urls: string[]): { start: () => Promise<CastConnection> };
+  }
+  let activeCastConn: CastConnection | null = null;
+
+  castBtn.addEventListener('click', async () => {
+    if (activeCastConn) {
+      activeCastConn.terminate?.();
+      activeCastConn = null;
+      castBtn.classList.remove('active');
+      actions.onCastActiveChange(false);
+      return;
+    }
+    const PresentationReq = (window as unknown as { PresentationRequest?: CastRequestCtor })
+      .PresentationRequest;
+    if (PresentationReq) {
+      try {
+        const req = new PresentationReq([actions.getCastUrl()]);
+        const conn = await req.start();
+        activeCastConn = conn;
+        castBtn.classList.add('active');
+        liveStatus.textContent = 'Casting to TV';
+        actions.onCastActiveChange(true, (msg) => conn.send?.(msg));
+        const clearConn = () => {
+          activeCastConn = null;
+          castBtn.classList.remove('active');
+          actions.onCastActiveChange(false);
+        };
+        conn.onterminate = clearConn;
+        conn.onclose = clearConn;
+        return;
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'AbortError') return;
       }
     }
+    liveStatus.textContent = 'No Cast device found';
   });
 
   const syncVisualControls = (

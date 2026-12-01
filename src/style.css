@@ -499,32 +499,24 @@ input[type='range'] {
 body.tv-fullscreen .title-card,
 body.tv-fullscreen .controls-panel,
 body.tv-fullscreen .info-card,
-body.tv-fullscreen .controls-hint,
-body.tv-cast-active.tv-idle .title-card,
-body.tv-cast-active.tv-idle .controls-panel,
-body.tv-cast-active.tv-idle .info-card,
-body.tv-cast-active.tv-idle .controls-hint,
-body.tv-cast-active.tv-idle .poi-layer {
+body.tv-fullscreen .controls-hint {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translateY(-10px);
 }
 
-body.tv-fullscreen .preset-bar,
-body.tv-cast-active.tv-idle .preset-bar {
+body.tv-fullscreen .preset-bar {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translate(-50%, 14px);
 }
 
-body.tv-fullscreen.tv-idle .fullscreen-btn,
-body.tv-cast-active.tv-idle .fullscreen-btn {
+body.tv-fullscreen.tv-idle .fullscreen-btn {
   opacity: 0;
   pointer-events: none;
 }
 
-body.tv-fullscreen.tv-idle,
-body.tv-cast-active.tv-idle {
+body.tv-fullscreen.tv-idle {
   cursor: none;
 }
 

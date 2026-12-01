@@ -22,8 +22,7 @@ export interface UIActions {
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
   onToggleTraffic: (visible: boolean) => void;
-  getCastUrl: () => string;
-  onCastActiveChange: (active: boolean, send?: (msg: string) => void) => void;
+  onCastActiveChange: (active: boolean) => void;
 }
 
 export interface UIController {
@@ -92,11 +91,13 @@ export function createUI(
   root.appendChild(fsBtn);
 
   let idleTimer: number | null = null;
-  let onExitTabCast: (() => void) | null = null;
   const resetIdleTimer = () => {
     document.body.classList.remove('tv-idle');
     if (idleTimer !== null) window.clearTimeout(idleTimer);
-    if (document.body.classList.contains('tv-fullscreen')) {
+    if (
+      document.body.classList.contains('tv-fullscreen') ||
+      document.body.classList.contains('tv-cast-active')
+    ) {
       idleTimer = window.setTimeout(() => {
         document.body.classList.add('tv-idle');
       }, 3000);
@@ -108,13 +109,12 @@ export function createUI(
     fsBtn.innerHTML = isFs ? `${compressSvg}<span>Exit Fullscreen</span>` : `${expandSvg}<span>Fullscreen</span>`;
     if (isFs) {
       resetIdleTimer();
-    } else {
+    } else if (!document.body.classList.contains('tv-cast-active')) {
       document.body.classList.remove('tv-idle');
       if (idleTimer !== null) {
         window.clearTimeout(idleTimer);
         idleTimer = null;
       }
-      onExitTabCast?.();
     }
   };
 
@@ -286,7 +286,12 @@ export function createUI(
             <span>Weather Dashboard</span>
             <span aria-hidden="true">↗</span>
           </a>
-          <button type="button" class="cast-btn" id="cast-btn" title="Cast to TV or display">
+          <button
+            type="button"
+            class="cast-btn"
+            id="cast-btn"
+            title="Toggle TV Cast Mode (auto-hides menus & optimizes performance)"
+          >
             <span class="cast-glow-dot"></span>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/>
@@ -296,14 +301,6 @@ export function createUI(
             </svg>
             <span>Cast</span>
           </button>
-        </div>
-        <div class="cast-tip hidden" id="cast-tip">
-          <div class="cast-tip-head">
-            <span>Cast to TV</span>
-            <button type="button" class="cast-tip-close" id="cast-tip-close" aria-label="Close">×</button>
-          </div>
-          <p>Use Chrome/Edge menu (⋮) → <strong>Cast, save, and share → Cast…</strong> (or AirPlay on Apple devices) to mirror to your TV.</p>
-          <button type="button" class="cast-fs-btn" id="cast-fs-btn">Start TV Cast Mode</button>
         </div>
         <div class="live-status" id="live-status">Winter Dusk · Auto-Orbit</div>
       </div>
@@ -374,9 +371,6 @@ export function createUI(
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const castBtn = panel.querySelector('#cast-btn') as HTMLButtonElement;
-  const castTip = panel.querySelector('#cast-tip') as HTMLElement;
-  const castTipClose = panel.querySelector('#cast-tip-close') as HTMLButtonElement;
-  const castFsBtn = panel.querySelector('#cast-fs-btn') as HTMLButtonElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
   const timeSlider = panel.querySelector('#time-slider') as HTMLInputElement;
   const timeVal = panel.querySelector('#time-val') as HTMLElement;
@@ -393,81 +387,27 @@ export function createUI(
     weatherDashBtn.classList.toggle('hidden', !active);
   };
 
-  interface CastConnection {
-    onterminate: (() => void) | null;
-    onclose: (() => void) | null;
-    terminate?: () => void;
-    send?: (msg: string) => void;
-  }
-  interface CastRequestCtor {
-    new (urls: string[]): { start: () => Promise<CastConnection> };
-  }
-  let activeCastConn: CastConnection | null = null;
-  let tabCastMode = false;
-
-  const setCastVisual = (active: boolean) => {
-    castBtn.classList.toggle('active', active);
-  };
-
-  onExitTabCast = () => {
-    if (!tabCastMode) return;
-    tabCastMode = false;
-    setCastVisual(false);
-    actions.onCastActiveChange(false);
-  };
-
-  castTipClose.addEventListener('click', () => {
-    castTip.classList.add('hidden');
-  });
-  castFsBtn.addEventListener('click', () => {
-    castTip.classList.add('hidden');
-    tabCastMode = true;
-    setCastVisual(true);
-    actions.onCastActiveChange(true);
-    fsBtn.click();
-  });
-  castBtn.addEventListener('click', async () => {
-    if (activeCastConn || tabCastMode) {
-      if (activeCastConn) {
-        activeCastConn.terminate?.();
-        activeCastConn = null;
-      }
-      if (tabCastMode) {
-        tabCastMode = false;
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => undefined);
-        } else if (document.body.classList.contains('tv-fullscreen')) {
-          applyFullscreenUi(false);
+  let castActive = false;
+  castBtn.addEventListener('click', () => {
+    castActive = !castActive;
+    castBtn.classList.toggle('active', castActive);
+    document.body.classList.toggle('tv-cast-active', castActive);
+    actions.onCastActiveChange(castActive);
+    if (castActive) {
+      liveStatus.textContent = 'TV Cast Mode · Menus auto-hide';
+      resetIdleTimer();
+    } else {
+      liveStatus.textContent = nowActive
+        ? 'Live · Active'
+        : `${currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1)} · ${formatHour(Number(timeSlider.value))} · ${weatherVal.textContent}`;
+      if (!document.body.classList.contains('tv-fullscreen')) {
+        document.body.classList.remove('tv-idle');
+        if (idleTimer !== null) {
+          window.clearTimeout(idleTimer);
+          idleTimer = null;
         }
       }
-      setCastVisual(false);
-      actions.onCastActiveChange(false);
-      return;
     }
-    const PresentationReq = (window as unknown as { PresentationRequest?: CastRequestCtor })
-      .PresentationRequest;
-    if (PresentationReq) {
-      try {
-        const req = new PresentationReq([actions.getCastUrl()]);
-        const conn = await req.start();
-        activeCastConn = conn;
-        setCastVisual(true);
-        castTip.classList.add('hidden');
-        liveStatus.textContent = 'Casting to TV';
-        actions.onCastActiveChange(true, (msg) => conn.send?.(msg));
-        const clearConn = () => {
-          activeCastConn = null;
-          setCastVisual(false);
-          actions.onCastActiveChange(false);
-        };
-        conn.onterminate = clearConn;
-        conn.onclose = clearConn;
-        return;
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }
-    castTip.classList.toggle('hidden');
   });
 
   const syncVisualControls = (

@@ -385,59 +385,6 @@ input[type='range'] {
   50% { box-shadow: 0 0 22px rgba(96, 212, 255, 0.95); }
 }
 
-.cast-tip {
-  background: rgba(16, 22, 30, 0.92);
-  border: 1px solid rgba(130, 178, 228, 0.38);
-  border-radius: 9px;
-  padding: 8px 10px;
-  font-size: 0.69rem;
-  line-height: 1.4;
-  color: #d5e1ee;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cast-tip.hidden {
-  display: none;
-}
-
-.cast-tip-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 600;
-  color: #e6f2ff;
-}
-
-.cast-tip-close {
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-muted);
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 0.78rem;
-  line-height: 1;
-}
-
-.cast-fs-btn {
-  border: 1px solid rgba(223, 180, 106, 0.5);
-  background: rgba(223, 180, 106, 0.16);
-  color: var(--accent);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 0.69rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.cast-fs-btn:hover {
-  background: rgba(223, 180, 106, 0.28);
-}
-
 @keyframes livePulse {
   0%, 100% { transform: scale(1); opacity: 1; }
   50% { transform: scale(1.35); opacity: 0.65; }
@@ -552,24 +499,32 @@ input[type='range'] {
 body.tv-fullscreen .title-card,
 body.tv-fullscreen .controls-panel,
 body.tv-fullscreen .info-card,
-body.tv-fullscreen .controls-hint {
+body.tv-fullscreen .controls-hint,
+body.tv-cast-active.tv-idle .title-card,
+body.tv-cast-active.tv-idle .controls-panel,
+body.tv-cast-active.tv-idle .info-card,
+body.tv-cast-active.tv-idle .controls-hint,
+body.tv-cast-active.tv-idle .poi-layer {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translateY(-10px);
 }
 
-body.tv-fullscreen .preset-bar {
+body.tv-fullscreen .preset-bar,
+body.tv-cast-active.tv-idle .preset-bar {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translate(-50%, 14px);
 }
 
-body.tv-fullscreen.tv-idle .fullscreen-btn {
+body.tv-fullscreen.tv-idle .fullscreen-btn,
+body.tv-cast-active.tv-idle .fullscreen-btn {
   opacity: 0;
   pointer-events: none;
 }
 
-body.tv-fullscreen.tv-idle {
+body.tv-fullscreen.tv-idle,
+body.tv-cast-active.tv-idle {
   cursor: none;
 }
 

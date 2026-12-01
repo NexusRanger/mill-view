@@ -64,8 +64,10 @@ async function init() {
   await ensurePasswordUnlocked(appRoot, isCastTv);
 
   let castPerfMode = isCastTv;
+  const targetPixelRatio = (cast: boolean) =>
+    cast ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(castPerfMode ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(targetPixelRatio(castPerfMode));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -88,7 +90,6 @@ async function init() {
   const paramPreset = urlParams.get('preset');
   const initialPreset =
     (isCastTv && paramPreset ? PRESETS.find((p) => p.id === paramPreset) : undefined) ?? PRESETS[0];
-  let activePresetId = initialPreset.id;
   const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.8, 2200);
   camera.position.set(...initialPreset.position);
 
@@ -99,7 +100,7 @@ async function init() {
   controls.minDistance = 18;
   controls.maxDistance = 420;
   controls.autoRotate = true;
-  controls.autoRotateSpeed = 1.1; // +100% auto-orbit speed
+  controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
   controls.target.set(...initialPreset.target);
   controls.update();
 
@@ -181,18 +182,6 @@ async function init() {
 
   let snowCover = currentWeather.isSnow || christmasMode ? 1.0 : 0.0;
   let rainWetness = !currentWeather.isSnow && currentWeather.precipIntensity > 0.05 ? 1.0 : 0.0;
-  let castSender: ((msg: string) => void) | null = null;
-  const pushCastState = () => {
-    castSender?.(
-      JSON.stringify({
-        presetId: activePresetId,
-        hour: currentHour,
-        season: currentSeason,
-        weather: currentWeather,
-        christmasMode,
-      })
-    );
-  };
 
   const computeWindowOccupancy = (hour: number, isChristmas: boolean): number => {
     if (isChristmas) return 0.94;
@@ -354,7 +343,6 @@ async function init() {
   };
 
   const selectPresetCamera = (preset: CameraPreset) => {
-    activePresetId = preset.id;
     if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
       const curDx = camera.position.x - controls.target.x;
       const curDz = camera.position.z - controls.target.z;
@@ -392,7 +380,6 @@ async function init() {
           applyAtmosphere();
           ui.syncState(currentHour, currentSeason, currentWeather);
         }
-        pushCastState();
       },
       onSeasonChange: (season) => {
         currentSeason = season;
@@ -417,7 +404,6 @@ async function init() {
         terrain.setSeason(season);
         applyAtmosphere();
         ui.syncState(currentHour, currentSeason, currentWeather);
-        pushCastState();
       },
       onWeatherPreset: (presetKey) => {
         if (presetKey === 'sun') {
@@ -455,7 +441,6 @@ async function init() {
         }
         applyAtmosphere();
         ui.syncState(currentHour, currentSeason, currentWeather);
-        pushCastState();
       },
       onNowToggle: async (enabled) => {
         if (!enabled) {
@@ -471,7 +456,6 @@ async function init() {
           terrain.setSeason(currentSeason);
           applyAtmosphere();
           ui.syncState(currentHour, currentSeason, currentWeather);
-          pushCastState();
           return;
         }
 
@@ -499,7 +483,6 @@ async function init() {
           currentWeather,
           `Live · ${live.timeStr} UK · ${sLabel} · ${currentWeather.label}`
         );
-        pushCastState();
       },
       onChristmasToggle: (enabled) => {
         christmasMode = enabled;
@@ -532,12 +515,8 @@ async function init() {
           applyAtmosphere();
           ui.syncState(currentHour, currentSeason, currentWeather);
         }
-        pushCastState();
       },
-      onPresetSelect: (preset) => {
-        selectPresetCamera(preset);
-        pushCastState();
-      },
+      onPresetSelect: selectPresetCamera,
       onPoiSelect: (poi: PoiData) => {
         const dest: [number, number, number] = [
           poi.x + poi.camOffset[0],
@@ -550,39 +529,17 @@ async function init() {
       onToggleAerial: (visible) => terrain.setAerialVisible(visible),
       onToggleAutoOrbit: (enabled) => {
         controls.autoRotate = enabled;
-        controls.autoRotateSpeed = 1.1;
+        controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
       },
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
       onToggleTraffic: (visible) => landscape.setTrafficVisible(visible),
-      getCastUrl: () => {
-        const u = new URL(window.location.href);
-        u.searchParams.set('cast', '1');
-        u.searchParams.set('preset', activePresetId);
-        u.searchParams.set('hour', currentHour.toFixed(2));
-        u.searchParams.set('season', currentSeason);
-        u.searchParams.set('xmas', christmasMode ? '1' : '0');
-        const wk =
-          currentWeather.isSunny && currentWeather.isSnow
-            ? 'sunny-snow'
-            : currentWeather.isSnow
-            ? 'snow'
-            : currentWeather.isSunny
-            ? 'sun'
-            : currentWeather.condition === 'fog'
-            ? 'mist'
-            : currentWeather.condition === 'rain' ||
-              currentWeather.condition === 'heavy_rain' ||
-              currentWeather.condition === 'storm'
-            ? 'rain'
-            : 'clear';
-        u.searchParams.set('weather', wk);
-        return u.toString();
-      },
-      onCastActiveChange: (active, send) => {
+      onCastActiveChange: (active) => {
         castPerfMode = active || isCastTv;
-        castSender = active ? send ?? null : null;
-        renderer.setPixelRatio(castPerfMode ? 1 : Math.min(window.devicePixelRatio, 2));
-        if (active && send) pushCastState();
+        controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+        renderer.setPixelRatio(targetPixelRatio(castPerfMode));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        bloomPass.setSize(window.innerWidth, window.innerHeight);
       },
     },
     {
@@ -593,63 +550,6 @@ async function init() {
       weather: currentWeather,
     }
   );
-
-  if (isCastTv) {
-    interface ReceiverConn {
-      onmessage: ((ev: { data: string }) => void) | null;
-    }
-    const presentation = (
-      navigator as unknown as {
-        presentation?: {
-          receiver?: {
-            connectionList: Promise<{
-              connections: ReceiverConn[];
-              onconnectionavailable: ((ev: { connection: ReceiverConn }) => void) | null;
-            }>;
-          };
-        };
-      }
-    ).presentation;
-    const wireReceiverConn = (conn: ReceiverConn) => {
-      conn.onmessage = (ev) => {
-        try {
-          const data = JSON.parse(ev.data) as {
-            presetId?: string;
-            hour?: number;
-            season?: Season;
-            weather?: WeatherState;
-            christmasMode?: boolean;
-          };
-          if (typeof data.hour === 'number') currentHour = data.hour;
-          if (data.season) {
-            currentSeason = data.season;
-            landscape.setSeason(currentSeason);
-            terrain.setSeason(currentSeason);
-          }
-          if (typeof data.christmasMode === 'boolean') {
-            christmasMode = data.christmasMode;
-            buildings.setChristmasMode(christmasMode);
-            landscape.setChristmasMode(christmasMode);
-            ui.setChristmasActive(christmasMode);
-          }
-          if (data.weather) currentWeather = data.weather;
-          applyAtmosphere();
-          if (data.presetId && data.presetId !== activePresetId) {
-            const p = PRESETS.find((item) => item.id === data.presetId);
-            if (p) selectPresetCamera(p);
-          }
-        } catch {
-          // Ignore malformed cast payload
-        }
-      };
-    };
-    presentation?.receiver?.connectionList
-      .then((list) => {
-        list.connections.forEach(wireReceiverConn);
-        list.onconnectionavailable = (ev) => wireReceiverConn(ev.connection);
-      })
-      .catch(() => undefined);
-  }
 
   ui.setLoadingProgress(100, 'Ready');
   setTimeout(() => ui.hideLoading(), 220);
@@ -673,8 +573,11 @@ async function init() {
   const halfW = metadata.widthM * 0.5 - 10;
   const halfD = metadata.depthM * 0.5 - 10;
 
-  const animate = () => {
+  let lastCastRenderMs = 0;
+  const animate = (nowMs = 0) => {
     requestAnimationFrame(animate);
+    if (castPerfMode && nowMs - lastCastRenderMs < 32) return;
+    lastCastRenderMs = nowMs;
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
 

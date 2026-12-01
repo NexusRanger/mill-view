@@ -13,12 +13,15 @@ export interface LightingRig {
 }
 
 export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig {
+  const moonDir = new THREE.Vector3(-0.56, 0.22, -0.80).normalize();
+
   const skyUniforms = {
     uZenithColor: { value: new THREE.Color(0x4b80b8) },
     uHorizonColor: { value: new THREE.Color(0xd9e8f2) },
     uGroundBackdrop: { value: new THREE.Color(0x1e361c) },
     uSunColor: { value: new THREE.Color(0xfff1d6) },
     uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.4).normalize() },
+    uMoonDir: { value: moonDir.clone() },
     uSunGlow: { value: 0.45 },
     uCloudCover: { value: 0.28 },
     uCloudTint: { value: new THREE.Color(0xedf2f7) },
@@ -46,6 +49,7 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
       uniform vec3 uGroundBackdrop;
       uniform vec3 uSunColor;
       uniform vec3 uSunDir;
+      uniform vec3 uMoonDir;
       uniform float uSunGlow;
       uniform float uCloudCover;
       uniform vec3 uCloudTint;
@@ -100,6 +104,25 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
           float starCell = hash(floor(dir.xz / max(0.15, dir.y) * 140.0));
           float star = smoothstep(0.994, 0.9995, starCell) * uNightFactor * (1.0 - uCloudCover * 0.85);
           col += vec3(0.85, 0.90, 1.0) * star * smoothstep(0.08, 0.35, dir.y) * 0.85;
+        }
+
+        // Low silver crescent moon & gentle halo in night sky
+        if (uNightFactor > 0.05 && dir.y > -0.02) {
+          vec3 mDir = normalize(uMoonDir);
+          float moonVis = uNightFactor * (1.0 - uCloudCover * 0.72);
+          float moonDot = max(dot(dir, mDir), 0.0);
+          col += vec3(0.68, 0.80, 1.0) * (pow(moonDot, 36.0) * 0.18 + pow(moonDot, 160.0) * 0.35) * moonVis;
+          if (moonDot > 0.995) {
+            vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), mDir));
+            vec3 mUp = cross(mDir, mRight);
+            float mx = dot(dir, mRight);
+            float my = dot(dir, mUp);
+            float mRad = 0.032;
+            float outerDisc = 1.0 - smoothstep(mRad - 0.0022, mRad + 0.0022, length(vec2(mx, my)));
+            float innerCut = 1.0 - smoothstep(mRad * 0.84 - 0.002, mRad * 0.84 + 0.002, length(vec2(mx - mRad * 0.44, my - mRad * 0.26)));
+            float crescent = clamp(outerDisc - innerCut, 0.0, 1.0);
+            col = mix(col, vec3(0.98, 0.97, 0.92), crescent * moonVis);
+          }
         }
 
         // Procedural drifting FBM clouds across upper sky dome
@@ -167,7 +190,6 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
   scene.add(fillLight);
 
   const sunDir = new THREE.Vector3();
-  const moonDir = new THREE.Vector3(-0.42, 0.68, 0.60).normalize();
 
   const setAtmosphere = (
     hour: number,

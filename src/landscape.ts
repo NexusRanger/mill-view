@@ -354,6 +354,7 @@ export function buildLandscape(
   const waterUniforms = {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.4).normalize() },
+    uMoonDir: { value: new THREE.Vector3(-0.56, 0.22, -0.80).normalize() },
     uNightFactor: { value: 0.0 },
     uFogColor: { value: new THREE.Color(0xd8e6f0) },
     uFogDensity: { value: 0.0012 },
@@ -367,6 +368,7 @@ export function buildLandscape(
       uniforms: {
         uTime: waterUniforms.uTime,
         uSunDir: waterUniforms.uSunDir,
+        uMoonDir: waterUniforms.uMoonDir,
         uNightFactor: waterUniforms.uNightFactor,
         uFogColor: waterUniforms.uFogColor,
         uFogDensity: waterUniforms.uFogDensity,
@@ -390,6 +392,7 @@ export function buildLandscape(
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform vec3 uSunDir;
+        uniform vec3 uMoonDir;
         uniform vec3 uDeepColor;
         uniform vec3 uShallowColor;
         uniform vec3 uSkyColor;
@@ -474,6 +477,22 @@ export function buildLandscape(
 
           vec3 nightWater = col * vec3(0.34, 0.42, 0.58);
           col = mix(col, nightWater, uNightFactor * 0.85);
+
+          // Crescent moon & silver moonbeam reflection across Mill Pond ripples
+          if (uNightFactor > 0.05) {
+            vec3 mDir = normalize(uMoonDir);
+            vec3 reflDir = reflect(-viewDir, n);
+            float moonAlign = max(dot(reflDir, mDir), 0.0);
+            vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), mDir));
+            vec3 mUp = cross(mDir, mRight);
+            float rmx = dot(reflDir, mRight);
+            float rmy = dot(reflDir, mUp);
+            float moonRefDisc = 1.0 - smoothstep(0.028, 0.044, length(vec2(rmx, rmy)));
+            float moonCut = 1.0 - smoothstep(0.022, 0.036, length(vec2(rmx - 0.015, rmy - 0.010)));
+            float moonCrescentRef = clamp(moonRefDisc - moonCut, 0.0, 1.0);
+            float moonVis = uNightFactor * (1.0 - uMuteFactor * 0.65);
+            col += vec3(0.88, 0.93, 1.0) * (moonCrescentRef * 0.95 + pow(moonAlign, 180.0) * 1.05 + pow(moonAlign, 28.0) * 0.16) * moonVis;
+          }
 
           // Apply matching FogExp2 atmospheric distance fade so water dissolves into mist/fog
           float fogDist = length(cameraPosition - vWorldPos);
@@ -1910,6 +1929,193 @@ export function buildLandscape(
   }
 
   // -------------------------------------------------------------------------
+  // 5d. Grazing Sheep (West A46 Pasture) & Christmas Reindeer
+  // -------------------------------------------------------------------------
+  interface GrazingAnimal {
+    headGroup: THREE.Group;
+    phase: number;
+    basePitch: number;
+  }
+  const grazingAnimals: GrazingAnimal[] = [];
+
+  const buildSheep = (seedIdx: number): THREE.Group => {
+    const sheep = new THREE.Group();
+    const woolMat = new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.95 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c2824, roughness: 0.85 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), woolMat);
+    body.scale.set(0.86, 0.82, 1.38);
+    body.position.set(0, 0.56, 0);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    sheep.add(body);
+
+    for (const [px, py, pz, r] of [
+      [-0.14, 0.68, 0.16, 0.24],
+      [0.15, 0.66, -0.14, 0.24],
+      [0.0, 0.72, -0.02, 0.26],
+    ] as [number, number, number, number][]) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 6), woolMat);
+      puff.position.set(px, py, pz);
+      sheep.add(puff);
+    }
+
+    const tail = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), woolMat);
+    tail.position.set(0, 0.56, -0.58);
+    sheep.add(tail);
+
+    const legGeom = new THREE.CylinderGeometry(0.045, 0.04, 0.36, 6);
+    for (const lx of [-0.18, 0.18]) {
+      for (const lz of [-0.30, 0.30]) {
+        const leg = new THREE.Mesh(legGeom, darkMat);
+        leg.position.set(lx, 0.18, lz);
+        leg.castShadow = true;
+        sheep.add(leg);
+      }
+    }
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.64, 0.52);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 7), darkMat);
+    head.scale.set(0.82, 0.9, 1.25);
+    head.position.set(0, 0.02, 0.12);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.07), darkMat);
+      ear.position.set(side * 0.14, 0.05, 0.05);
+      ear.rotation.z = side * -0.4;
+      headGroup.add(ear);
+    }
+    sheep.add(headGroup);
+
+    const sc = 0.88 + seeded(seedIdx * 17) * 0.24;
+    sheep.scale.setScalar(sc);
+    const isGrazing = seeded(seedIdx * 23) > 0.3;
+    const basePitch = isGrazing ? 0.55 : 0.05;
+    headGroup.rotation.x = basePitch;
+    grazingAnimals.push({ headGroup, phase: seeded(seedIdx * 31) * Math.PI * 2, basePitch });
+    return sheep;
+  };
+
+  const sheepSpots: [number, number][] = [
+    [-136.0, 12.0],
+    [-141.5, 17.5],
+    [-131.0, 20.5],
+    [-145.5, 25.0],
+    [-134.0, 29.0],
+    [-126.5, 23.0],
+    [-139.0, 34.5],
+  ];
+  sheepSpots.forEach(([sx, sz], idx) => {
+    const sh = buildSheep(idx + 1);
+    sh.position.set(sx, sampleY(sx, sz), sz);
+    sh.rotation.y = seeded(idx * 41 + 7) * Math.PI * 2;
+    group.add(sh);
+  });
+
+  // Festive Christmas Reindeer (shown when Christmas mode is toggled on)
+  const christmasReindeerGroup = new THREE.Group();
+  christmasReindeerGroup.name = 'ChristmasReindeerGroup';
+  christmasReindeerGroup.visible = false;
+  group.add(christmasReindeerGroup);
+
+  const buildReindeer = (isRudolph: boolean): THREE.Group => {
+    const deer = new THREE.Group();
+    const coatMat = new THREE.MeshStandardMaterial({ color: 0x7a4e32, roughness: 0.82 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xdccbb2, roughness: 0.86 });
+    const antlerMat = new THREE.MeshStandardMaterial({ color: 0xc8b596, roughness: 0.78 });
+    const noseMat = isRudolph
+      ? new THREE.MeshStandardMaterial({
+          color: 0xff2222,
+          emissive: new THREE.Color(0xff1414),
+          emissiveIntensity: 1.5,
+          toneMapped: false,
+        })
+      : new THREE.MeshStandardMaterial({ color: 0x261e1a, roughness: 0.6 });
+
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.40, 10, 8), coatMat);
+    body.scale.set(0.76, 0.78, 1.55);
+    body.position.set(0, 0.88, 0);
+    body.castShadow = true;
+    deer.add(body);
+
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 7), creamMat);
+    chest.scale.set(0.86, 1.0, 0.9);
+    chest.position.set(0, 0.90, 0.45);
+    deer.add(chest);
+
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), creamMat);
+    tail.rotation.x = -0.9;
+    tail.position.set(0, 1.02, -0.62);
+    deer.add(tail);
+
+    const legGeom = new THREE.CylinderGeometry(0.048, 0.036, 0.72, 6);
+    for (const lx of [-0.17, 0.17]) {
+      for (const lz of [-0.36, 0.36]) {
+        const leg = new THREE.Mesh(legGeom, coatMat);
+        leg.position.set(lx, 0.36, lz);
+        leg.castShadow = true;
+        deer.add(leg);
+      }
+    }
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.06, 0.52);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.52, 8), coatMat);
+    neck.rotation.x = 0.28;
+    neck.position.set(0, 0.22, 0.10);
+    neck.castShadow = true;
+    headGroup.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 9, 7), coatMat);
+    head.scale.set(0.82, 0.85, 1.38);
+    head.position.set(0, 0.48, 0.24);
+    headGroup.add(head);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), noseMat);
+    nose.position.set(0, 0.46, 0.46);
+    headGroup.add(nose);
+
+    for (const side of [-1, 1]) {
+      const mainBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.54, 5), antlerMat);
+      mainBeam.position.set(side * 0.14, 0.78, 0.15);
+      mainBeam.rotation.z = side * -0.44;
+      mainBeam.rotation.x = -0.25;
+      headGroup.add(mainBeam);
+
+      const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.24, 5), antlerMat);
+      tine.position.set(side * 0.21, 0.84, 0.24);
+      tine.rotation.z = side * -0.2;
+      tine.rotation.x = 0.45;
+      headGroup.add(tine);
+    }
+
+    deer.add(headGroup);
+    grazingAnimals.push({
+      headGroup,
+      phase: isRudolph ? 0.5 : 2.1,
+      basePitch: isRudolph ? -0.05 : 0.22,
+    });
+    return deer;
+  };
+
+  const reindeerSpots: [number, number, number, boolean][] = [
+    [-37.5, -31.5, 0.9, true],
+    [-42.0, -34.5, 0.5, false],
+    [-34.5, -36.5, 1.4, false],
+    [-40.5, -28.0, 2.2, false],
+  ];
+  reindeerSpots.forEach(([rx, rz, rotY, isRudolph]) => {
+    const rd = buildReindeer(isRudolph);
+    rd.position.set(rx, sampleY(rx, rz), rz);
+    rd.rotation.y = rotY;
+    christmasReindeerGroup.add(rd);
+  });
+
+  // -------------------------------------------------------------------------
   // 6. Subtle Mystical Valley Mist & Sunlit Garden Motes
   // -------------------------------------------------------------------------
   const glowTex = createSoftGlowTexture();
@@ -2208,10 +2414,11 @@ export function buildLandscape(
     roughness: 0.2,
   });
   const tailMat = new THREE.MeshStandardMaterial({
-    color: 0x991814,
-    emissive: new THREE.Color(0xff261b),
+    color: 0xb80808,
+    emissive: new THREE.Color(0xff0a06),
     emissiveIntensity: 1.0,
-    roughness: 0.3,
+    roughness: 0.25,
+    toneMapped: false,
   });
 
   if (roadTotalLen > 40) {
@@ -2817,11 +3024,17 @@ export function buildLandscape(
         }
       }
 
+      // Gentle grazing head nod for sheep & Christmas reindeer
+      for (let g = 0; g < grazingAnimals.length; g++) {
+        const ga = grazingAnimals[g];
+        ga.headGroup.rotation.x = ga.basePitch + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
+      }
+
       // Occasional Moving Traffic on A46 Main Road
       if (trafficGroup.visible && roadTotalLen > 40) {
-        const lampGlow = Math.max(0.25, windowGlow * 2.4);
+        const lampGlow = Math.max(0.25, windowGlow * 2.2);
         headMat.emissiveIntensity = lampGlow;
-        tailMat.emissiveIntensity = lampGlow * 1.15;
+        tailMat.emissiveIntensity = Math.min(1.6, Math.max(0.3, windowGlow * 1.15));
         const cycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
 
         for (const car of trafficCars) {
@@ -2937,6 +3150,7 @@ export function buildLandscape(
     },
     setChristmasMode: (enabled: boolean) => {
       christmasLightsGroup.visible = enabled;
+      christmasReindeerGroup.visible = enabled;
     },
     setWetness: (amount: number) => {
       currentWetness = THREE.MathUtils.clamp(amount, 0, 1);

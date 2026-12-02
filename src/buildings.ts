@@ -915,12 +915,12 @@ export function buildBuildings(
         const midBays = Math.round(wMiddlemoor.length / 2.85);
         const midBayW = wMiddlemoor.length / midBays;
         const midFrontZ = wMiddlemoor.width * 0.5 + 0.02;
+        const midGroundY = -0.45;
 
         // Two tall ground-floor multi-pane windows (bays 1 & 2) beside the corner water feature
         for (const bayIdx of [1, 2]) {
           const lx = -wMiddlemoor.length * 0.5 + (bayIdx + 0.5) * midBayW;
-          const [wx, wz] = uvToXZ(3.2 + lx, -6.6);
-          const relY = sampleY(wx, wz) - mainBaseY;
+          const relY = midGroundY;
           const winW = 1.24;
           const winH = 2.34;
 
@@ -956,11 +956,10 @@ export function buildBuildings(
           wgMiddlemoor.add(winGroup);
         }
 
-        // Middlemoor front door (bay 3): vision pane, 3-pane fanlight transom, name plaque, lantern & path
+        // Middlemoor front door (bay 3, right of tall windows): vision pane, 3-pane fanlight, plaque, lantern & terrace path
         {
           const lx = -wMiddlemoor.length * 0.5 + (3 + 0.5) * midBayW;
-          const [dx, dz] = uvToXZ(3.2 + lx, -6.6);
-          const relY = sampleY(dx, dz) - mainBaseY;
+          const relY = midGroundY;
           const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
           const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
 
@@ -1017,21 +1016,25 @@ export function buildBuildings(
           lanternCap.position.set(0.86, 2.24, 0.16);
           doorGroup.add(lanternCap);
 
-          // Flagstone paved approach path
-          const pathPad = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 3.6), stoneMat);
-          pathPad.position.set(0, 0.03, 1.85);
+          // Flagstone paved approach path + solid Cotswold stone foundation underneath
+          const pathPad = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 3.8), stoneMat);
+          pathPad.position.set(0, -0.04, 1.92);
           pathPad.receiveShadow = true;
           doorGroup.add(pathPad);
+
+          const pathSupport = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.0, 3.8), stoneMat);
+          pathSupport.position.set(0, -1.10, 1.92);
+          pathSupport.castShadow = true;
+          pathSupport.receiveShadow = true;
+          doorGroup.add(pathSupport);
 
           wgMiddlemoor.add(doorGroup);
         }
 
-        // Corner sunken water feature & black iron railings tucked beside the chimney/courtyard wing
+        // Corner sunken water feature & black iron railings to the left of the door (in front of bays 1 & 2)
         {
-          const [wx, wz] = uvToXZ(3.2 - 4.0, -7.8);
-          const waterRelY = sampleY(wx, wz) - mainBaseY;
           const basinGroup = new THREE.Group();
-          basinGroup.position.set(-4.0, waterRelY, midFrontZ - 0.02);
+          basinGroup.position.set(-4.0, midGroundY, midFrontZ - 0.02);
 
           const poolWaterMat = new THREE.MeshStandardMaterial({
             color: 0x20322c,
@@ -1040,37 +1043,45 @@ export function buildBuildings(
           });
           const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.3), poolWaterMat);
           poolWater.rotation.x = -Math.PI / 2;
-          poolWater.position.set(0, -0.16, 1.25);
+          poolWater.position.set(0, -0.22, 1.25);
           poolWater.receiveShadow = true;
           basinGroup.add(poolWater);
 
-          const kerbFront = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.28, 0.24), stoneMat);
-          kerbFront.position.set(0, 0.02, 2.52);
-          kerbFront.receiveShadow = true;
-          basinGroup.add(kerbFront);
+          // Solid stone basin retaining walls extending into terrain
+          const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.95, 2.1, 0.28), stoneMat);
+          basinFrontWall.position.set(0, -0.95, 2.52);
+          basinFrontWall.castShadow = true;
+          basinFrontWall.receiveShadow = true;
+          basinGroup.add(basinFrontWall);
 
-          // Black iron railings along the front (z = 2.52) and returning beside the door (lx = +2.9)
+          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 2.6), stoneMat);
+          basinSideWall.position.set(2.9, -0.95, 1.26);
+          basinSideWall.castShadow = true;
+          basinSideWall.receiveShadow = true;
+          basinGroup.add(basinSideWall);
+
+          // Black iron railings seated atop the coping along the front (z = 2.52) and returning left of the door (x = +2.9)
           const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.04, 0.04), ironMat);
-          railTopFront.position.set(0, 1.05, 2.52);
+          railTopFront.position.set(0, 1.08, 2.52);
           basinGroup.add(railTopFront);
           const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.03, 0.03), ironMat);
-          railMidFront.position.set(0, 0.58, 2.52);
+          railMidFront.position.set(0, 0.60, 2.52);
           basinGroup.add(railMidFront);
-          const postGeom = new THREE.BoxGeometry(0.045, 1.05, 0.045);
+          const postGeom = new THREE.BoxGeometry(0.045, 1.02, 0.045);
           for (let px = -2.9; px <= 2.91; px += 1.45) {
             const post = new THREE.Mesh(postGeom, ironMat);
-            post.position.set(px, 0.54, 2.52);
+            post.position.set(px, 0.60, 2.52);
             basinGroup.add(post);
           }
 
           const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 2.55), ironMat);
-          railTopSide.position.set(2.9, 1.05, 1.26);
+          railTopSide.position.set(2.9, 1.08, 1.26);
           basinGroup.add(railTopSide);
           const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 2.55), ironMat);
-          railMidSide.position.set(2.9, 0.58, 1.26);
+          railMidSide.position.set(2.9, 0.60, 1.26);
           basinGroup.add(railMidSide);
           const sideMidPost = new THREE.Mesh(postGeom, ironMat);
-          sideMidPost.position.set(2.9, 0.54, 1.26);
+          sideMidPost.position.set(2.9, 0.60, 1.26);
           basinGroup.add(sideMidPost);
 
           wgMiddlemoor.add(basinGroup);

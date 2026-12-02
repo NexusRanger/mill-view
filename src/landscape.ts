@@ -1164,6 +1164,7 @@ export function buildLandscape(
     crownMesh: THREE.InstancedMesh;
     rotYs: Float32Array;
     vis: Float32Array;
+    targetVis: Float32Array;
   }
   const batches: SpeciesBatch[] = [];
 
@@ -1202,10 +1203,12 @@ export function buildLandscape(
 
     const rotYs = new Float32Array(list.length);
     const vis = new Float32Array(list.length);
+    const targetVis = new Float32Array(list.length);
     list.forEach((t, idx) => {
       const rotY = seeded(idx * 17 + species.length) * Math.PI * 2;
       rotYs[idx] = rotY;
       vis[idx] = 1.0;
+      targetVis[idx] = 1.0;
       const sx = t.radius * 1.45;
       const sy = t.height;
       dummy.position.set(t.x, t.y - 0.15, t.z);
@@ -1220,7 +1223,7 @@ export function buildLandscape(
     crownMesh.instanceMatrix.needsUpdate = true;
     treesGroup.add(trunkMesh);
     treesGroup.add(crownMesh);
-    batches.push({ species, trees: list, trunkMesh, crownMesh, rotYs, vis });
+    batches.push({ species, trees: list, trunkMesh, crownMesh, rotYs, vis, targetVis });
   });
 
   // -------------------------------------------------------------------------
@@ -2365,39 +2368,6 @@ export function buildLandscape(
     });
   });
 
-  // Gentle sunlit pollen / firefly-like motes drifting above gardens, stream & pond
-  const moteCount = 110;
-  const motePositions = new Float32Array(moteCount * 3);
-  const moteBase: { x: number; y: number; z: number; phase: number; speed: number }[] = [];
-  for (let i = 0; i < moteCount; i++) {
-    const r1 = seeded(i * 7 + 1);
-    const r2 = seeded(i * 13 + 3);
-    const r3 = seeded(i * 19 + 5);
-    // Concentrate around Mill & Gardens (-70..20, -145..-15) and Mill Pond (45..155, 50..165)
-    const inPond = i >= 72;
-    const x = inPond ? 50 + r1 * 105 : -72 + r1 * 92;
-    const z = inPond ? 52 + r2 * 112 : -145 + r2 * 130;
-    const y = sampleY(x, z) + 1.2 + r3 * 8.5;
-    motePositions[i * 3] = x;
-    motePositions[i * 3 + 1] = y;
-    motePositions[i * 3 + 2] = z;
-    moteBase.push({ x, y, z, phase: r1 * Math.PI * 2, speed: 0.35 + r3 * 0.45 });
-  }
-  const moteGeom = new THREE.BufferGeometry();
-  moteGeom.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
-  const moteMat = new THREE.PointsMaterial({
-    map: glowTex,
-    color: 0xffe8b0,
-    size: 1.45,
-    transparent: true,
-    opacity: 0.34,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    sizeAttenuation: true,
-  });
-  const motePoints = new THREE.Points(moteGeom, moteMat);
-  group.add(motePoints);
-
   // -------------------------------------------------------------------------
   // 7. 3D Falling Rain & Drifting Snow Systems
   // -------------------------------------------------------------------------
@@ -3231,8 +3201,6 @@ export function buildLandscape(
   const cOut = new THREE.Color();
   const mistDayCol = new THREE.Color(0xf6f0e4);
   const mistDuskCol = new THREE.Color(0x9fb5d6);
-  const moteDayCol = new THREE.Color(0xfff1c9);
-  const moteDuskCol = new THREE.Color(0xffbe63);
 
   const updateTreeBatchMatrices = (batch: SpeciesBatch, season: Season) => {
     const isWinterDeciduous = season === 'winter' && batch.species !== 'conifer';
@@ -3474,6 +3442,15 @@ export function buildLandscape(
     gravelPathMat.envMapIntensity = 0.25 + currentWetness * 0.55;
   };
 
+  let clearViewAccum = 0.1;
+  let lastCvCamX = NaN;
+  let lastCvCamY = NaN;
+  let lastCvCamZ = NaN;
+  let lastCvTgtX = NaN;
+  let lastCvTgtZ = NaN;
+  let clearViewDirty = true;
+  let anyTreesFading = false;
+
   return {
     group,
     update: (
@@ -3692,95 +3669,127 @@ export function buildLandscape(
         christmasTreeTime.value = elapsed;
       }
 
-      // Dynamic Sightline Tree Auto-Removal (Clear View)
-      const fadeStep = Math.min(1, dt * 1.15);
-      for (const batch of batches) {
-        let changed = false;
-        const isWinterDeciduous = activeSeason === 'winter' && batch.species !== 'conifer';
-        const crownScale = isWinterDeciduous ? 0.68 : 1.0;
+      // Dynamic Sightline Tree Auto-Removal (Clear View — throttled to ~15 Hz when camera moves)
+      clearViewAccum += dt;
+      const camMoved =
+        Math.abs(cameraPos.x - lastCvCamX) > 0.15 ||
+        Math.abs(cameraPos.y - lastCvCamY) > 0.15 ||
+        Math.abs(cameraPos.z - lastCvCamZ) > 0.15 ||
+        Math.abs(cameraTarget.x - lastCvTgtX) > 0.15 ||
+        Math.abs(cameraTarget.z - lastCvTgtZ) > 0.15;
+      const recheckClearView = clearViewDirty || (camMoved && clearViewAccum >= 0.065);
+      if (recheckClearView) {
+        clearViewAccum = 0;
+        clearViewDirty = false;
+        lastCvCamX = cameraPos.x;
+        lastCvCamY = cameraPos.y;
+        lastCvCamZ = cameraPos.z;
+        lastCvTgtX = cameraTarget.x;
+        lastCvTgtZ = cameraTarget.z;
+      }
 
-        for (let i = 0; i < batch.trees.length; i++) {
-          const t = batch.trees[i];
-          let blocked = false;
-          const onPondIsland = Math.hypot(t.x - ISLAND_X, t.z - ISLAND_Z) < 12.0;
-          if (clearViewEnabled && !onPondIsland) {
-            // 1. Keep close-up trees away from the camera lens (especially on wooded East orbit slopes)
-            const camDist = Math.hypot(t.x - cameraPos.x, t.z - cameraPos.z);
-            if (camDist < t.radius * 1.65 + 16.0 && t.y + t.height + 2.5 > cameraPos.y - 12.0) {
-              blocked = true;
-            }
+      if (recheckClearView || anyTreesFading) {
+        const fadeStep = Math.min(1, dt * 1.15);
+        const tdx = cameraTarget.x - cameraPos.x;
+        const tdz = cameraTarget.z - cameraPos.z;
+        const tLen2 = tdx * tdx + tdz * tdz;
+        anyTreesFading = false;
 
-            // 2. Clear trees blocking the active camera -> target sightline (works from Pond & all presets)
-            if (!blocked) {
-              const tdx = cameraTarget.x - cameraPos.x;
-              const tdz = cameraTarget.z - cameraPos.z;
-              const tLen2 = tdx * tdx + tdz * tdz;
-              if (tLen2 >= 25) {
-                const proj = ((t.x - cameraPos.x) * tdx + (t.z - cameraPos.z) * tdz) / tLen2;
-                if (proj > -0.04 && proj < 0.96) {
-                  const px = cameraPos.x + proj * tdx;
-                  const pz = cameraPos.z + proj * tdz;
-                  const perpDist = Math.hypot(t.x - px, t.z - pz);
-                  const rayY = cameraPos.y + proj * (cameraTarget.y - cameraPos.y);
-                  if (perpDist < t.radius * 1.6 + 10.5 && t.y + t.height > rayY - 4.5) {
-                    blocked = true;
+        for (const batch of batches) {
+          let changed = false;
+          const isWinterDeciduous = activeSeason === 'winter' && batch.species !== 'conifer';
+          const crownScale = isWinterDeciduous ? 0.68 : 1.0;
+
+          for (let i = 0; i < batch.trees.length; i++) {
+            const t = batch.trees[i];
+            if (recheckClearView) {
+              let blocked = false;
+              const ix = t.x - ISLAND_X;
+              const iz = t.z - ISLAND_Z;
+              const onPondIsland = ix * ix + iz * iz < 144.0;
+              if (clearViewEnabled && !onPondIsland) {
+                // 1. Keep close-up trees away from the camera lens (especially on wooded East orbit slopes)
+                const cdx = t.x - cameraPos.x;
+                const cdz = t.z - cameraPos.z;
+                const camThresh = t.radius * 1.65 + 16.0;
+                if (cdx * cdx + cdz * cdz < camThresh * camThresh && t.y + t.height + 2.5 > cameraPos.y - 12.0) {
+                  blocked = true;
+                }
+
+                // 2. Clear trees blocking the active camera -> target sightline (works from Pond & all presets)
+                if (!blocked && tLen2 >= 25) {
+                  const proj = (cdx * tdx + cdz * tdz) / tLen2;
+                  if (proj > -0.04 && proj < 0.96) {
+                    const px = cameraPos.x + proj * tdx;
+                    const pz = cameraPos.z + proj * tdz;
+                    const pdx = t.x - px;
+                    const pdz = t.z - pz;
+                    const perpThresh = t.radius * 1.6 + 10.5;
+                    const rayY = cameraPos.y + proj * (cameraTarget.y - cameraPos.y);
+                    if (pdx * pdx + pdz * pdz < perpThresh * perpThresh && t.y + t.height > rayY - 4.5) {
+                      blocked = true;
+                    }
+                  }
+                }
+
+                // 3. Clear trees obstructing lines of sight to the mill buildings
+                if (!blocked) {
+                  for (let f = 0; f < MILL_FOCUS_POINTS.length; f++) {
+                    const [fx, fy, fz] = MILL_FOCUS_POINTS[f];
+                    const dx = fx - cameraPos.x;
+                    const dz = fz - cameraPos.z;
+                    const len2 = dx * dx + dz * dz;
+                    if (len2 < 25) continue;
+                    const proj = (cdx * dx + cdz * dz) / len2;
+                    if (proj <= -0.04 || proj >= 0.96) continue;
+                    const px = cameraPos.x + proj * dx;
+                    const pz = cameraPos.z + proj * dz;
+                    const pdx = t.x - px;
+                    const pdz = t.z - pz;
+                    const perpThresh = t.radius * 1.6 + 8.5;
+                    const rayY = cameraPos.y + proj * (fy - cameraPos.y);
+                    if (pdx * pdx + pdz * pdz < perpThresh * perpThresh && t.y + t.height > rayY - 3.0) {
+                      blocked = true;
+                      break;
+                    }
                   }
                 }
               }
+              batch.targetVis[i] = blocked ? 0.0 : 1.0;
             }
 
-            // 3. Clear trees obstructing lines of sight to the mill buildings
-            if (!blocked) {
-              for (let f = 0; f < MILL_FOCUS_POINTS.length; f++) {
-                const [fx, fy, fz] = MILL_FOCUS_POINTS[f];
-                const dx = fx - cameraPos.x;
-                const dz = fz - cameraPos.z;
-                const len2 = dx * dx + dz * dz;
-                if (len2 < 25) continue;
-                const proj = ((t.x - cameraPos.x) * dx + (t.z - cameraPos.z) * dz) / len2;
-                if (proj <= -0.04 || proj >= 0.96) continue;
-                const px = cameraPos.x + proj * dx;
-                const pz = cameraPos.z + proj * dz;
-                const perpDist = Math.hypot(t.x - px, t.z - pz);
-                const rayY = cameraPos.y + proj * (fy - cameraPos.y);
-                if (perpDist < t.radius * 1.6 + 8.5 && t.y + t.height > rayY - 3.0) {
-                  blocked = true;
-                  break;
+            const targetVis = batch.targetVis[i];
+            const prevVis = batch.vis[i];
+            if (Math.abs(targetVis - prevVis) > 0.002) {
+              const nextVis = prevVis + (targetVis - prevVis) * fadeStep;
+              batch.vis[i] = Math.abs(targetVis - nextVis) < 0.005 ? targetVis : nextVis;
+              if (Math.abs(targetVis - batch.vis[i]) > 0.002) anyTreesFading = true;
+              const v = batch.vis[i];
+              const sx = t.radius * 1.45 * v;
+              const sy = t.height * v;
+              dummy.position.set(t.x, t.y - 0.15, t.z);
+              dummy.rotation.set(0, batch.rotYs[i], 0);
+              dummy.scale.set(sx, sy, sx);
+              dummy.updateMatrix();
+              batch.trunkMesh.setMatrixAt(i, dummy.matrix);
+
+              dummy.scale.set(sx * crownScale, sy * crownScale, sx * crownScale);
+              dummy.updateMatrix();
+              batch.crownMesh.setMatrixAt(i, dummy.matrix);
+              changed = true;
+            }
+            if (christmasLightsGroup.visible) {
+              for (const entry of christmasTreeEntries) {
+                if (entry.tree === t) {
+                  entry.mesh.visible = batch.vis[i] > 0.35;
                 }
               }
             }
           }
-
-          const targetVis = blocked ? 0.0 : 1.0;
-          const prevVis = batch.vis[i];
-          if (Math.abs(targetVis - prevVis) > 0.002) {
-            const nextVis = prevVis + (targetVis - prevVis) * fadeStep;
-            batch.vis[i] = Math.abs(targetVis - nextVis) < 0.005 ? targetVis : nextVis;
-            const v = batch.vis[i];
-            const sx = t.radius * 1.45 * v;
-            const sy = t.height * v;
-            dummy.position.set(t.x, t.y - 0.15, t.z);
-            dummy.rotation.set(0, batch.rotYs[i], 0);
-            dummy.scale.set(sx, sy, sx);
-            dummy.updateMatrix();
-            batch.trunkMesh.setMatrixAt(i, dummy.matrix);
-
-            dummy.scale.set(sx * crownScale, sy * crownScale, sx * crownScale);
-            dummy.updateMatrix();
-            batch.crownMesh.setMatrixAt(i, dummy.matrix);
-            changed = true;
+          if (changed) {
+            batch.trunkMesh.instanceMatrix.needsUpdate = true;
+            batch.crownMesh.instanceMatrix.needsUpdate = true;
           }
-          if (christmasLightsGroup.visible) {
-            for (const entry of christmasTreeEntries) {
-              if (entry.tree === t) {
-                entry.mesh.visible = batch.vis[i] > 0.35;
-              }
-            }
-          }
-        }
-        if (changed) {
-          batch.trunkMesh.instanceMatrix.needsUpdate = true;
-          batch.crownMesh.instanceMatrix.needsUpdate = true;
         }
       }
 
@@ -3919,28 +3928,18 @@ export function buildLandscape(
 
       const duskBlend = THREE.MathUtils.clamp(windowGlow * 1.1, 0, 1);
       const mistVis = THREE.MathUtils.smoothstep(weather.fogBoost, 0.04, 0.35);
-      const mistBoost = mistVis * (1.0 + weather.fogBoost * 3.0);
-      for (const wisp of mistWisps) {
-        wisp.mesh.position.x = wisp.baseX + Math.sin(elapsed * wisp.speed + wisp.phase) * 5.5;
-        wisp.mesh.position.z = wisp.baseZ + Math.cos(elapsed * wisp.speed * 0.75 + wisp.phase) * 3.5;
-        wisp.mat.color.copy(mistDayCol).lerp(mistDuskCol, duskBlend * 0.75);
-        wisp.mat.opacity = Math.min(0.52, wisp.baseOpacity * (0.9 + duskBlend * 0.35) * mistBoost);
+      if (mistVis < 0.005) {
+        for (const wisp of mistWisps) wisp.mesh.visible = false;
+      } else {
+        const mistBoost = mistVis * (1.0 + weather.fogBoost * 3.0);
+        for (const wisp of mistWisps) {
+          wisp.mesh.visible = true;
+          wisp.mesh.position.x = wisp.baseX + Math.sin(elapsed * wisp.speed + wisp.phase) * 5.5;
+          wisp.mesh.position.z = wisp.baseZ + Math.cos(elapsed * wisp.speed * 0.75 + wisp.phase) * 3.5;
+          wisp.mat.color.copy(mistDayCol).lerp(mistDuskCol, duskBlend * 0.75);
+          wisp.mat.opacity = Math.min(0.52, wisp.baseOpacity * (0.9 + duskBlend * 0.35) * mistBoost);
+        }
       }
-
-      const posAttr = moteGeom.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < moteCount; i++) {
-        const b = moteBase[i];
-        posAttr.setXYZ(
-          i,
-          b.x + Math.sin(elapsed * b.speed + b.phase) * 1.6,
-          b.y + Math.sin(elapsed * b.speed * 1.3 + b.phase * 1.7) * 0.85,
-          b.z + Math.cos(elapsed * b.speed * 0.85 + b.phase) * 1.6
-        );
-      }
-      posAttr.needsUpdate = true;
-      moteMat.color.copy(moteDayCol).lerp(moteDuskCol, duskBlend);
-      const precipFade = Math.max(0.15, 1.0 - weather.precipIntensity * 0.9);
-      moteMat.opacity = (0.28 + duskBlend * 0.34) * precipFade;
 
       // 3D Rain & Snow precipitation
       const hasPrecip = weather.precipIntensity > 0.02;
@@ -3999,6 +3998,7 @@ export function buildLandscape(
     },
     setClearViewEnabled: (enabled: boolean) => {
       clearViewEnabled = enabled;
+      clearViewDirty = true;
     },
     setTrafficVisible: (visible: boolean) => {
       trafficGroup.visible = visible;

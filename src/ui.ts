@@ -640,8 +640,8 @@ export function createUI(
         const sx = (projVec.x * 0.5 + 0.5) * w;
         const sy = (-projVec.y * 0.5 + 0.5) * h;
         const inBounds = sx > 30 && sx < w - 30 && sy > 30 && sy < h - 75;
-        el.style.left = `${sx.toFixed(1)}px`;
-        el.style.top = `${sy.toFixed(1)}px`;
+        el.style.setProperty('--px', `${sx.toFixed(1)}px`);
+        el.style.setProperty('--py', `${sy.toFixed(1)}px`);
         el.style.opacity = inBounds ? (selectedPoiId && selectedPoiId !== poi.id ? '0.72' : '1') : '0';
         el.style.pointerEvents = inBounds ? 'auto' : 'none';
       });

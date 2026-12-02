@@ -263,7 +263,6 @@ export function buildBuildings(
     polygonOffsetFactor: -3,
     polygonOffsetUnits: -3,
   });
-  const doorLanternLights: THREE.PointLight[] = [];
   const addDoorLanternGlow = (
     parent: THREE.Group,
     lx: number,
@@ -275,11 +274,6 @@ export function buildBuildings(
     halo.position.set(lx, ly, lz);
     halo.scale.set(1.85, 1.85, 1);
     parent.add(halo);
-
-    const light = new THREE.PointLight(0xffb44c, 0, 14, 1.5);
-    light.position.set(lx, ly, lz + 0.35);
-    parent.add(light);
-    doorLanternLights.push(light);
 
     const groundGlow = new THREE.Mesh(
       new THREE.PlaneGeometry(5.6, 5.6),
@@ -393,7 +387,6 @@ export function buildBuildings(
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const streetLampLight = new THREE.PointLight(0xffbe66, 0, 18, 1.7);
 
   interface FacadeEntry {
     mat: THREE.MeshStandardMaterial;
@@ -1087,9 +1080,6 @@ export function buildBuildings(
 
         group.add(lampGroup);
 
-        streetLampLight.position.set(slx, sly + 3.55, slz);
-        group.add(streetLampLight);
-
         const haloSprite = new THREE.Sprite(streetLampHaloMat);
         haloSprite.position.set(slx, sly + 3.58, slz);
         haloSprite.scale.set(2.2, 2.2, 1);
@@ -1703,7 +1693,6 @@ export function buildBuildings(
           );
           verge.position.set(gx + s * hgw * 0.5, eaveH + roofH * 0.5, frontZ + 0.06);
           verge.rotation.z = -s * rakeAngle;
-          verge.castShadow = true;
           gablesGroup.add(verge);
         }
       }
@@ -1715,12 +1704,10 @@ export function buildBuildings(
 
         const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.13, 0.18), stoneMat);
         sill.position.set(0, -h * 0.5 - 0.065, 0.04);
-        sill.castShadow = true;
         wg.add(sill);
 
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.14, 0.16), stoneMat);
         lintel.position.set(0, h * 0.5 + 0.07, 0.03);
-        lintel.castShadow = true;
         wg.add(lintel);
 
         const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), dormerFrameMat);
@@ -1787,7 +1774,6 @@ export function buildBuildings(
       for (const [px, pz] of postPositions) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.65, 0.08), porchWhiteMat);
         post.position.set(px, 0.2 + 1.325, pz);
-        post.castShadow = true;
         gablesGroup.add(post);
       }
 
@@ -1851,7 +1837,6 @@ export function buildBuildings(
       for (const pz of [-0.75, -0.35, 0.05]) {
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.58, 8), terracottaMat);
         pot.position.set(L * 0.5 - 0.18, 11.82, pz);
-        pot.castShadow = true;
         gablesGroup.add(pot);
       }
 
@@ -1869,7 +1854,6 @@ export function buildBuildings(
       for (const pz of [-2.35, -1.85]) {
         const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.58, 8), terracottaMat);
         pot.position.set(-L * 0.5 + 1.1, 11.0, pz);
-        pot.castShadow = true;
         gablesGroup.add(pot);
       }
 
@@ -2265,15 +2249,11 @@ export function buildBuildings(
       }
       const lampPower = THREE.MathUtils.smoothstep(nf, 0.02, 0.28);
       streetLampGlassMat.emissiveIntensity = lampPower * 2.8;
-      streetLampLight.intensity = lampPower * 20.0;
       streetLampHaloMat.opacity = lampPower * 0.72;
-      streetLampGroundGlowMat.opacity = lampPower * 0.7;
+      streetLampGroundGlowMat.opacity = lampPower * 0.85;
       doorLanternGlassMat.emissiveIntensity = lampPower * 2.8;
       doorLanternHaloMat.opacity = lampPower * 0.75;
-      doorLanternGroundGlowMat.opacity = lampPower * 0.72;
-      for (const pl of doorLanternLights) {
-        pl.intensity = lampPower * 16.0;
-      }
+      doorLanternGroundGlowMat.opacity = lampPower * 0.86;
     },
     setSnowCover: (amount: number) => {
       roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);

@@ -82,12 +82,14 @@ async function init() {
       ? Math.min(window.devicePixelRatio, 1.5)
       : fast
       ? Math.min(window.devicePixelRatio, 1.2)
-      : Math.min(window.devicePixelRatio, 2);
+      : Math.min(window.devicePixelRatio, 1.5);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   appRoot.appendChild(renderer.domElement);
@@ -125,7 +127,10 @@ async function init() {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    new THREE.Vector2(
+      Math.max(1, Math.floor(window.innerWidth * 0.5)),
+      Math.max(1, Math.floor(window.innerHeight * 0.5))
+    ),
     0.22,
     0.55,
     0.84
@@ -284,6 +289,7 @@ async function init() {
       currentWeather.cloudCover,
       currentWeather.fogBoost
     );
+    renderer.shadowMap.needsUpdate = true;
     return nightFactor;
   };
   applyAtmosphere();
@@ -630,7 +636,11 @@ async function init() {
         renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
         renderer.setSize(window.innerWidth, window.innerHeight);
         composer.setSize(window.innerWidth, window.innerHeight);
-        bloomPass.setSize(window.innerWidth, window.innerHeight);
+        bloomPass.setSize(
+          Math.max(1, Math.floor(window.innerWidth * 0.5)),
+          Math.max(1, Math.floor(window.innerHeight * 0.5))
+        );
+        renderer.shadowMap.needsUpdate = true;
       },
       onWindowLightsChange: (mode) => {
         windowLightsMode = mode;
@@ -770,7 +780,7 @@ async function init() {
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     composer.setSize(w, h);
-    bloomPass.setSize(w, h);
+    bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
   });
 
   const clock = new THREE.Clock();
@@ -778,12 +788,18 @@ async function init() {
   const halfD = metadata.depthM * 0.5 - 10;
 
   let lastCastRenderMs = 0;
+  let shadowAccum = 0;
   const animate = (nowMs = 0) => {
     requestAnimationFrame(animate);
     if (castPerfMode && nowMs - lastCastRenderMs < 32) return;
     lastCastRenderMs = nowMs;
     const dt = Math.min(clock.getDelta(), 0.05);
     const elapsed = clock.elapsedTime;
+    shadowAccum += dt;
+    if (shadowAccum >= 0.085) {
+      shadowAccum = 0;
+      renderer.shadowMap.needsUpdate = true;
+    }
 
     if (flight.active) {
       flight.t = Math.min(1, flight.t + dt / flight.duration);

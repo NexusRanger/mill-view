@@ -830,7 +830,10 @@ body.christmas-mode .christmas-garland {
 
 .poi-marker {
   position: absolute;
-  transform: translate(-50%, -100%);
+  left: 0;
+  top: 0;
+  transform: translate3d(var(--px, -999px), var(--py, -999px), 0) translate(-50%, -100%);
+  will-change: transform;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -844,13 +847,13 @@ body.christmas-mode .christmas-garland {
   font-weight: 500;
   cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-  transition: transform 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+  transition: border-color 0.16s ease, opacity 0.2s ease;
   white-space: nowrap;
 }
 
 .poi-marker:hover,
 .poi-marker.selected {
-  transform: translate(-50%, -100%) scale(1.06);
+  transform: translate3d(var(--px, -999px), var(--py, -999px), 0) translate(-50%, -100%) scale(1.06);
   border-color: var(--accent);
   background: rgba(28, 33, 42, 0.94);
 }

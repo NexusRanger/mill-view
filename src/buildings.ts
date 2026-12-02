@@ -811,62 +811,82 @@ export function buildBuildings(
       addFirewallGable(wgNorthMain, 0.0, 13.9, 3.7, 10.2);
       addFirewallGable(wgNorthMain, 15.1, 13.9, 3.7, 10.2);
 
-      // Playnes Mill arched front entrance (bay 4) & sunken tailrace water feature in front
+      // Playnes Mill deep recessed archway front entrance (bay 4) & sunken tailrace water feature in front
       {
         const playnesBays = Math.round(wNorthMain.length / 2.85);
         const playnesBayW = wNorthMain.length / playnesBays;
         const lx = -wNorthMain.length * 0.5 + (4 + 0.5) * playnesBayW;
-        const uArch = -21.5 + lx;
-        const [ax, az] = uvToXZ(uArch, -5.2);
-        const relY = sampleY(ax, az) - mainBaseY;
+        const relY = -0.45;
 
         const archGroup = new THREE.Group();
-        archGroup.position.set(lx, relY, 5.12);
+        archGroup.position.set(lx, relY, 5.10);
 
-        const jambGeom = new THREE.BoxGeometry(0.24, 1.75, 0.22);
-        for (const sx of [-0.78, 0.78]) {
-          const jamb = new THREE.Mesh(jambGeom, stoneMat);
-          jamb.position.set(sx, 0.875, 0.02);
-          jamb.castShadow = true;
-          archGroup.add(jamb);
-        }
+        // 3D extruded Cotswold stone surround with deep arched tunnel reveal
+        const archOuter = new THREE.Shape();
+        archOuter.moveTo(-1.08, 0);
+        archOuter.lineTo(1.08, 0);
+        archOuter.lineTo(1.08, 2.72);
+        archOuter.lineTo(-1.08, 2.72);
+        archOuter.closePath();
 
-        const archRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.78, 0.14, 8, 18, Math.PI),
-          stoneMat
-        );
-        archRing.position.set(0, 1.75, 0.02);
-        archRing.castShadow = true;
-        archGroup.add(archRing);
+        const archHole = new THREE.Path();
+        archHole.moveTo(-0.72, 0);
+        archHole.lineTo(-0.72, 1.65);
+        archHole.absarc(0, 1.65, 0.72, Math.PI, 0, true);
+        archHole.lineTo(0.72, 0);
+        archHole.closePath();
+        archOuter.holes.push(archHole);
 
-        const alcoveMat = new THREE.MeshStandardMaterial({ color: 0x262522, roughness: 0.9 });
-        const alcoveLower = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.75, 0.08), alcoveMat);
-        alcoveLower.position.set(0, 0.875, 0.03);
+        const archGeom = new THREE.ExtrudeGeometry(archOuter, {
+          depth: 0.62,
+          bevelEnabled: false,
+          curveSegments: 20,
+        });
+        const archMesh = new THREE.Mesh(archGeom, stoneMat);
+        archMesh.castShadow = true;
+        archMesh.receiveShadow = true;
+        archGroup.add(archMesh);
+
+        // Shaded recessed pale-plaster alcove backing & dark inner doorway tucked on the right
+        const alcoveMat = new THREE.MeshStandardMaterial({ color: 0x9e9a92, roughness: 0.88 });
+        const alcoveLower = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.68, 0.04), alcoveMat);
+        alcoveLower.position.set(0, 0.84, 0.04);
+        alcoveLower.receiveShadow = true;
         archGroup.add(alcoveLower);
 
-        const alcoveTop = new THREE.Mesh(new THREE.CircleGeometry(0.68, 16, 0, Math.PI), alcoveMat);
-        alcoveTop.position.set(0, 1.75, 0.075);
+        const alcoveTop = new THREE.Mesh(new THREE.CircleGeometry(0.74, 20, 0, Math.PI), alcoveMat);
+        alcoveTop.position.set(0, 1.65, 0.04);
         archGroup.add(alcoveTop);
 
-        const innerDoorMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd0, roughness: 0.65 });
-        const innerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.05, 0.06), innerDoorMat);
-        innerDoor.position.set(0, 1.025, 0.05);
+        const innerDoorMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.68 });
+        const innerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.76, 2.02, 0.05), innerDoorMat);
+        innerDoor.position.set(0.26, 1.01, 0.06);
         archGroup.add(innerDoor);
 
-        // Black wall coach lantern right of the arch
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x5c5852, roughness: 0.9 });
+        const archFloor = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.04, 0.64), floorMat);
+        archFloor.position.set(0, 0.02, 0.31);
+        archFloor.receiveShadow = true;
+        archGroup.add(archFloor);
+
+        // Dark Playnes plaque & black wall coach lantern mounted on the front face of the arch
+        const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.04), ironMat);
+        plaque.position.set(0.96, 1.50, 0.64);
+        archGroup.add(plaque);
+
         const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), ironMat);
-        bracket.position.set(1.05, 2.1, 0.09);
+        bracket.position.set(0.96, 2.12, 0.70);
         archGroup.add(bracket);
         const lanternBody = new THREE.Mesh(
           new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6),
           doorLanternGlassMat
         );
-        lanternBody.position.set(1.05, 2.08, 0.18);
+        lanternBody.position.set(0.96, 2.10, 0.78);
         archGroup.add(lanternBody);
         const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat);
-        lanternCap.position.set(1.05, 2.31, 0.18);
+        lanternCap.position.set(0.96, 2.33, 0.78);
         archGroup.add(lanternCap);
-        addDoorLanternGlow(archGroup, 1.05, 2.08, 0.18, 0.14);
+        addDoorLanternGlow(archGroup, 0.96, 2.10, 0.78, 0.14);
 
         wgNorthMain.add(archGroup);
 

@@ -764,46 +764,69 @@ export function buildBuildings(
 
         wgNorthMain.add(archGroup);
 
-        // Sunken Tailrace Water Feature & Mill-Wheel Culvert Arch in front of Playnes Mill
-        const [tx, tz] = uvToXZ(-27.5, -10.8);
-        const tBaseY = sampleY(tx, tz);
-        const tailraceGroup = new THREE.Group();
-        tailraceGroup.position.set(tx, tBaseY, tz);
-        tailraceGroup.rotation.y = -angLong;
+        // Playnes L-shaped stone walkway hugging the building to the right, turning around wCourtyard to the front roadway
+        const walkY = relY;
+        const playnesWalkGroup = new THREE.Group();
 
-        const retWall = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.5, 0.55), stoneMat);
-        retWall.position.set(0, -0.25, -3.2);
-        retWall.castShadow = true;
-        retWall.receiveShadow = true;
-        tailraceGroup.add(retWall);
+        // Leg 1: paved deck & retaining wall along wgNorthMain (lx = -4.2..+14.53, z = 5.10..7.50)
+        const leg1Deck = new THREE.Mesh(new THREE.BoxGeometry(18.73, 0.18, 2.4), stoneMat);
+        leg1Deck.position.set(5.165, walkY - 0.09, 6.3);
+        leg1Deck.receiveShadow = true;
+        playnesWalkGroup.add(leg1Deck);
 
+        const leg1Wall = new THREE.Mesh(new THREE.BoxGeometry(16.35, 2.2, 0.34), stoneMat);
+        leg1Wall.position.set(3.975, walkY - 1.1, 7.36);
+        leg1Wall.castShadow = true;
+        leg1Wall.receiveShadow = true;
+        playnesWalkGroup.add(leg1Wall);
+
+        const leftEndWall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.2, 2.4), stoneMat);
+        leftEndWall.position.set(-4.2, walkY - 1.1, 6.3);
+        leftEndWall.castShadow = true;
+        leftEndWall.receiveShadow = true;
+        playnesWalkGroup.add(leftEndWall);
+
+        // Mill-wheel culvert arch in Leg 1's retaining wall
         const culvertHoleMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.95 });
         const culvertOpening = new THREE.Mesh(
           new THREE.CircleGeometry(0.68, 16, 0, Math.PI),
           culvertHoleMat
         );
-        culvertOpening.position.set(3.2, -0.25, -2.91);
-        tailraceGroup.add(culvertOpening);
+        culvertOpening.position.set(-1.0, walkY - 0.95, 7.54);
+        playnesWalkGroup.add(culvertOpening);
         const culvertLower = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.35), culvertHoleMat);
-        culvertLower.position.set(3.2, -0.42, -2.91);
-        tailraceGroup.add(culvertLower);
+        culvertLower.position.set(-1.0, walkY - 1.12, 7.54);
+        playnesWalkGroup.add(culvertLower);
         const culvertRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.68, 0.11, 7, 16, Math.PI),
           stoneMat
         );
-        culvertRing.position.set(3.2, -0.25, -2.92);
-        tailraceGroup.add(culvertRing);
+        culvertRing.position.set(-1.0, walkY - 0.95, 7.54);
+        playnesWalkGroup.add(culvertRing);
 
+        // Leg 2: paved deck & retaining wall turning right along wCourtyard's north wall out to the front roadway
+        const leg2Deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 6.91), stoneMat);
+        leg2Deck.position.set(13.33, walkY - 0.09, 10.955);
+        leg2Deck.receiveShadow = true;
+        playnesWalkGroup.add(leg2Deck);
+
+        const leg2Wall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.2, 6.91), stoneMat);
+        leg2Wall.position.set(12.15, walkY - 1.1, 10.955);
+        leg2Wall.castShadow = true;
+        leg2Wall.receiveShadow = true;
+        playnesWalkGroup.add(leg2Wall);
+
+        // Sunken tailrace water pool & culvert emergence froth
         const tailWaterMat = new THREE.MeshStandardMaterial({
-          color: 0x263b34,
+          color: 0x22332d,
           roughness: 0.14,
           metalness: 0.35,
         });
-        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 6.2), tailWaterMat);
+        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(26.6, 6.8), tailWaterMat);
         tailWater.rotation.x = -Math.PI / 2;
-        tailWater.position.set(0, -0.22, 0.05);
+        tailWater.position.set(-1.2, walkY - 1.15, 10.95);
         tailWater.receiveShadow = true;
-        tailraceGroup.add(tailWater);
+        playnesWalkGroup.add(tailWater);
 
         const frothMat = new THREE.MeshBasicMaterial({
           color: 0xdcebf0,
@@ -814,28 +837,48 @@ export function buildBuildings(
         const froth = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), frothMat);
         froth.rotation.x = -Math.PI / 2;
         froth.scale.set(1.2, 1.5, 1);
-        froth.position.set(3.2, -0.2, -2.35);
-        tailraceGroup.add(froth);
+        froth.position.set(-1.0, walkY - 1.13, 8.1);
+        playnesWalkGroup.add(froth);
 
-        // Black iron railings along the terrace retaining wall & approach edge
-        const addRailingRun = (zPos: number, baseY: number) => {
-          const topBar = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.04, 0.04), ironMat);
-          topBar.position.set(0, baseY + 0.95, zPos);
-          tailraceGroup.add(topBar);
-          const midBar = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.03, 0.03), ironMat);
-          midBar.position.set(0, baseY + 0.55, zPos);
-          tailraceGroup.add(midBar);
+        // Black iron railings along the left doorway return, Leg 1, Leg 2, and west roadway edge
+        const addRailingSegment = (x0: number, z0: number, x1: number, z1: number, stepM: number) => {
+          const dx = x1 - x0;
+          const dz = z1 - z0;
+          const len = Math.hypot(dx, dz);
+          const cx = (x0 + x1) * 0.5;
+          const cz = (z0 + z1) * 0.5;
+          const isX = Math.abs(dx) >= Math.abs(dz);
+
+          const topBar = new THREE.Mesh(
+            new THREE.BoxGeometry(isX ? len : 0.04, 0.04, isX ? 0.04 : len),
+            ironMat
+          );
+          topBar.position.set(cx, walkY + 0.95, cz);
+          playnesWalkGroup.add(topBar);
+
+          const midBar = new THREE.Mesh(
+            new THREE.BoxGeometry(isX ? len : 0.03, 0.03, isX ? 0.03 : len),
+            ironMat
+          );
+          midBar.position.set(cx, walkY + 0.55, cz);
+          playnesWalkGroup.add(midBar);
+
+          const count = Math.max(1, Math.round(len / stepM));
           const postGeom = new THREE.BoxGeometry(0.045, 0.98, 0.045);
-          for (let px = -7.6; px <= 7.7; px += 1.9) {
+          for (let i = 0; i <= count; i++) {
+            const t = i / count;
             const post = new THREE.Mesh(postGeom, ironMat);
-            post.position.set(px, baseY + 0.49, zPos);
-            tailraceGroup.add(post);
+            post.position.set(x0 + dx * t, walkY + 0.49, z0 + dz * t);
+            playnesWalkGroup.add(post);
           }
         };
-        addRailingRun(-3.2, 0.5);
-        addRailingRun(3.1, 0.0);
 
-        group.add(tailraceGroup);
+        addRailingSegment(-4.2, 5.1, -4.2, 7.45, 1.2); // Left-end return beside doorway
+        addRailingSegment(-4.2, 7.42, 12.15, 7.42, 1.8); // Leg 1 outer walkway railing
+        addRailingSegment(12.15, 7.42, 12.15, 14.38, 1.75); // Leg 2 corner-to-roadway railing
+        addRailingSegment(-14.5, 14.35, 12.15, 14.35, 1.9); // West roadway bridge railing
+
+        wgNorthMain.add(playnesWalkGroup);
       }
 
       // Heritage black cast-iron street lamp post by the bridge / approach road (lights up at night)

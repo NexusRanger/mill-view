@@ -2520,22 +2520,33 @@ export function buildLandscape(
       roof.position.y = 4.35;
       bus.add(roof);
 
-      // Lit lower & upper passenger deck windows (medium warm interior glow at night)
-      const lowerGlass = new THREE.Mesh(new THREE.BoxGeometry(2.49, 0.88, 9.0), busInteriorMat);
-      lowerGlass.position.set(0, 1.66, -0.2);
-      bus.add(lowerGlass);
+      // Separate passenger window panes (with body pillars between) & front windscreens
+      const upperPaneGeom = new THREE.BoxGeometry(2.48, 0.78, 1.12);
+      for (const pz of [-3.75, -2.25, -0.75, 0.75, 2.25, 3.75]) {
+        const pane = new THREE.Mesh(upperPaneGeom, busInteriorMat);
+        pane.position.set(0, 3.32, pz);
+        bus.add(pane);
+      }
 
-      const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(2.49, 0.92, 9.4), busInteriorMat);
-      upperGlass.position.set(0, 3.30, 0.05);
-      bus.add(upperGlass);
+      const lowerPaneGeom = new THREE.BoxGeometry(2.48, 0.76, 1.12);
+      for (const pz of [-3.75, -2.25, -0.75, 0.75, 2.25]) {
+        const pane = new THREE.Mesh(lowerPaneGeom, busInteriorMat);
+        pane.position.set(0, 1.66, pz);
+        bus.add(pane);
+      }
+      const cabSideGlass = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.84, 0.92), busInteriorMat);
+      cabSideGlass.position.set(0, 1.68, 3.95);
+      bus.add(cabSideGlass);
 
-      const frontLowerGlass = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.92, 0.1), busInteriorMat);
-      frontLowerGlass.position.set(0, 1.66, 5.08);
-      bus.add(frontLowerGlass);
-
-      const frontUpperGlass = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.92, 0.1), busInteriorMat);
-      frontUpperGlass.position.set(0, 3.30, 5.08);
-      bus.add(frontUpperGlass);
+      const frontPaneGeom = new THREE.BoxGeometry(0.96, 0.82, 0.08);
+      for (const fx of [-0.56, 0.56]) {
+        const fLower = new THREE.Mesh(frontPaneGeom, busInteriorMat);
+        fLower.position.set(fx, 1.68, 5.08);
+        bus.add(fLower);
+        const fUpper = new THREE.Mesh(frontPaneGeom, busInteriorMat);
+        fUpper.position.set(fx, 3.32, 5.08);
+        bus.add(fUpper);
+      }
 
       const busWheelGeom = new THREE.CylinderGeometry(0.46, 0.46, 0.30, 12);
       busWheelGeom.rotateZ(Math.PI / 2);
@@ -3120,7 +3131,7 @@ export function buildLandscape(
         const lampGlow = Math.max(0.25, windowGlow * 2.2);
         headMat.emissiveIntensity = lampGlow;
         tailMat.emissiveIntensity = Math.min(1.6, Math.max(0.3, windowGlow * 1.15));
-        busInteriorMat.emissiveIntensity = Math.min(0.68, Math.max(0.0, (windowGlow - 0.28) * 0.55));
+        busInteriorMat.emissiveIntensity = Math.min(0.36, Math.max(0.0, (windowGlow - 0.30) * 0.28));
         const defaultCycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
 
         for (const car of trafficCars) {

@@ -456,6 +456,7 @@ export function buildBuildings(
       skipChimneys?: boolean;
       skipCornice?: boolean;
       frontSkipWindows?: [number, number][];
+      facadeBaseY?: number;
     }
   ): THREE.Group => {
     const wg = new THREE.Group();
@@ -485,14 +486,28 @@ export function buildBuildings(
     const shortMat = getFacadeMat(wing.storeys, baysShort, shortStyle);
     const useBrickGable = opts?.isBrickGable ?? (style === 'mill_brick');
 
+    const facadeBaseY = opts?.facadeBaseY;
+    const facadeH = facadeBaseY !== undefined ? wing.eaveH - facadeBaseY : totalWallH;
+
     const wallBox = new THREE.Mesh(
-      new THREE.BoxGeometry(wing.length, totalWallH, wing.width),
+      new THREE.BoxGeometry(wing.length, facadeH, wing.width),
       [shortMat, shortMat, stoneMat, stoneMat, frontLongMat, longMat]
     );
-    wallBox.position.y = wing.eaveH - totalWallH * 0.5;
+    wallBox.position.y = facadeBaseY !== undefined ? facadeBaseY + facadeH * 0.5 : wing.eaveH - totalWallH * 0.5;
     wallBox.castShadow = true;
     wallBox.receiveShadow = true;
     wg.add(wallBox);
+
+    if (facadeBaseY !== undefined) {
+      const plinthBox = new THREE.Mesh(
+        new THREE.BoxGeometry(wing.length, foundationDepth, wing.width),
+        stoneMat
+      );
+      plinthBox.position.y = facadeBaseY - foundationDepth * 0.5;
+      plinthBox.castShadow = true;
+      plinthBox.receiveShadow = true;
+      wg.add(plinthBox);
+    }
 
     const roofH = Math.max(1.2, wing.ridgeH - wing.eaveH);
     const overhang = bldg.role === 'outbuilding' ? 0.2 : 0.36;
@@ -638,7 +653,11 @@ export function buildBuildings(
       // 0: North-Central Main Range (continuous unbroken 5-storey Cotswold stone ridge)
       const wNorthMain = makeWing(-21.5, 0.2, 31.0, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wNorthMain);
-      const wgNorthMain = addWing(bldg, wNorthMain, true, { skipDormers: true, skipChimneys: true });
+      const wgNorthMain = addWing(bldg, wNorthMain, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        facadeBaseY: -0.45,
+      });
       addRooflightStrip(wgNorthMain, -13.6, -1.0, 13.9, 3.7, 10.2, 1, true);
       addRooflightStrip(wgNorthMain, 1.0, 13.8, 13.9, 3.7, 10.2, 1, true);
       addRooflightStrip(wgNorthMain, -13.6, 13.8, 13.9, 3.7, 10.2, -1, false);
@@ -651,10 +670,11 @@ export function buildBuildings(
       const wgSouthMain = addWing(bldg, wSouthMain, true, {
         skipDormers: true,
         skipChimneys: true,
+        facadeBaseY: -0.45,
         frontSkipWindows: [
-          [1, 13],
-          [1, 11],
-          [1, 8],
+          [0, 13],
+          [0, 11],
+          [0, 8],
         ],
       });
       for (const lx of [-16.2, -11.4, -6.6, -2.0, 4.4, 9.8, 15.4]) {
@@ -684,7 +704,7 @@ export function buildBuildings(
           const uDoor = 14.5 + lx;
           const [dx, dz] = uvToXZ(uDoor, -5.2);
           const relY = sampleY(dx, dz) - mainBaseY;
-          const doorH = 2.38;
+          const doorH = 2.12;
 
           const doorGroup = new THREE.Group();
           doorGroup.position.set(lx, relY, 5.12);
@@ -723,11 +743,11 @@ export function buildBuildings(
             new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
             lanternGlassMat
           );
-          lanternBody.position.set(0, doorH + 0.34, 0.14);
+          lanternBody.position.set(0, doorH + 0.28, 0.14);
           doorGroup.add(lanternBody);
 
           const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
-          lanternCap.position.set(0, doorH + 0.50, 0.14);
+          lanternCap.position.set(0, doorH + 0.44, 0.14);
           doorGroup.add(lanternCap);
 
           if (isCorner) {
@@ -750,7 +770,11 @@ export function buildBuildings(
       // 3: NW Cotswold Stone Cross-Gable Wing
       const wNwStone = makeWing(-41.35, -1.35, 15.6, 10.35, angCross, mainBaseY, 13.9, 17.5, 5);
       dunkirkMainWings.push(wNwStone);
-      const wgNwStone = addWing(bldg, wNwStone, true, { skipDormers: true, skipChimneys: true });
+      const wgNwStone = addWing(bldg, wNwStone, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        facadeBaseY: -0.45,
+      });
       addMansardDormerStrip(wgNwStone, -4.8, 0.2, 13.9, 3.6, 10.35, -1, 2);
 
       // 4: Walkers Mill Red-Brick NE Wing (4 storeys with red brick facade, cream windows & slate dormer strips)
@@ -800,11 +824,11 @@ export function buildBuildings(
       // 5 & 6: Twin 5-Storey Cotswold Stone Gables at South End (Photo 3)
       const wSouthWestGable = makeWing(38.0, -4.5, 8.8, 8.8, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthWestGable);
-      addWing(bldg, wSouthWestGable, true, { skipDormers: true, skipChimneys: true });
+      addWing(bldg, wSouthWestGable, true, { skipDormers: true, skipChimneys: true, facadeBaseY: -0.45 });
 
       const wSouthEastGable = makeWing(38.0, 4.6, 8.8, 9.4, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthEastGable);
-      addWing(bldg, wSouthEastGable, true, { skipDormers: true, skipChimneys: true });
+      addWing(bldg, wSouthEastGable, true, { skipDormers: true, skipChimneys: true, facadeBaseY: -0.45 });
 
       // Small 1-Storey Cotswold Stone Extension with Hipped Slate Roof at Far South End (Photo 3)
       {

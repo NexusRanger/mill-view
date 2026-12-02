@@ -1488,14 +1488,34 @@ export function buildBuildings(
         group.add(porch);
       }
 
-      // 5 & 6: Twin 5-Storey Cotswold Stone Gables at South End (Photo 3)
-      const wSouthWestGable = makeWing(38.0, -4.5, 8.8, 8.8, angLong, mainBaseY, 13.9, 17.6, 5);
+      // 5 & 6: Coopers Mill South End — West cross-gable with round stone oculus + single blank South gable
+      const wSouthWestGable = makeWing(38.0, -4.5, 11.6, 8.8, angCross, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthWestGable);
-      addWing(bldg, wSouthWestGable, true, { skipDormers: true, skipChimneys: true, facadeBaseY: -0.45 });
+      const wgSouthWestGable = addWing(bldg, wSouthWestGable, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        facadeBaseY: -0.45,
+      });
+      addGabledDormer(wgSouthWestGable, -2.4, 13.9, 3.7, 8.8, 1);
 
-      const wSouthEastGable = makeWing(38.0, 4.6, 8.8, 9.4, angLong, mainBaseY, 13.9, 17.6, 5);
+      const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 8, 20), stoneMat);
+      oculusRing.rotation.y = Math.PI / 2;
+      oculusRing.position.set(-5.84, 15.56, 0);
+      wgSouthWestGable.add(oculusRing);
+
+      const oculusGlass = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), skylightMat);
+      oculusGlass.rotation.y = -Math.PI / 2;
+      oculusGlass.position.set(-5.86, 15.56, 0);
+      wgSouthWestGable.add(oculusGlass);
+
+      const wSouthEastGable = makeWing(39.0, 4.6, 11.2, 9.4, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthEastGable);
-      addWing(bldg, wSouthEastGable, true, { skipDormers: true, skipChimneys: true, facadeBaseY: -0.45 });
+      const wgSouthEastGable = addWing(bldg, wSouthEastGable, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        facadeBaseY: -0.45,
+      });
+      addGabledDormer(wgSouthEastGable, 2.2, 13.9, 3.7, 9.4, 1);
 
       // Small 1-Storey Cotswold Stone Extension with Hipped Slate Roof at Far South End (Photo 3)
       {

@@ -1004,24 +1004,6 @@ export function buildBuildings(
         inletWater.receiveShadow = true;
         playnesWalkGroup.add(inletWater);
 
-        const frothMat = new THREE.MeshBasicMaterial({
-          color: 0xdcebf0,
-          transparent: true,
-          opacity: 0.28,
-          depthWrite: false,
-        });
-        const froth = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), frothMat);
-        froth.rotation.x = -Math.PI / 2;
-        froth.scale.set(1.2, 1.5, 1);
-        froth.position.set(-1.0, walkY - 1.13, 8.1);
-        playnesWalkGroup.add(froth);
-
-        const streamFroth = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), frothMat);
-        streamFroth.rotation.x = -Math.PI / 2;
-        streamFroth.scale.set(1.15, 1.35, 1);
-        streamFroth.position.set(-6.3, walkY - 1.13, 5.95);
-        playnesWalkGroup.add(streamFroth);
-
         // Black iron railings along the left doorway return, Leg 1, Leg 2, and west roadway edge
         const addRailingSegment = (x0: number, z0: number, x1: number, z1: number, stepM: number) => {
           const dx = x1 - x0;

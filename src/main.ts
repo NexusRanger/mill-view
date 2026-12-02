@@ -161,6 +161,7 @@ async function init() {
   scene.add(landscape.group);
 
   let activePresetId = initialPreset.id;
+  let autoOrbitEnabled = true;
   let currentHour = 16.75; // Winter Dusk at 51.7°N
   let currentSeason: Season = 'winter';
   let currentWeather: WeatherState = { ...DEFAULT_WEATHER };
@@ -404,7 +405,7 @@ async function init() {
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
     if (preset.id === 'pan') {
-      panMode.active = true;
+      panMode.active = autoOrbitEnabled;
       panMode.t = 0;
       panMode.dir = 1;
       controls.autoRotate = false;
@@ -412,6 +413,10 @@ async function init() {
       return;
     }
     panMode.active = false;
+    controls.autoRotate = autoOrbitEnabled;
+    if (autoOrbitEnabled) {
+      controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+    }
     if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
       const curDx = camera.position.x - controls.target.x;
       const curDz = camera.position.z - controls.target.z;
@@ -605,6 +610,7 @@ async function init() {
       },
       onToggleTrees: (visible) => landscape.setTreesVisible(visible),
       onToggleAutoOrbit: (enabled) => {
+        autoOrbitEnabled = enabled;
         if (!enabled) {
           panMode.active = false;
           controls.autoRotate = false;

@@ -2603,7 +2603,96 @@ export function buildLandscape(
     emissive: new THREE.Color(0xffefc2),
     emissiveIntensity: 1.0,
     roughness: 0.2,
+    toneMapped: false,
   });
+
+  const createHeadlightPoolTexture = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 256, 256);
+      // Two overlapping dipped-beam pools expanding from near the front bumper (top y~22) ahead along +Z (bottom)
+      for (const cx of [102, 154]) {
+        ctx.save();
+        ctx.translate(cx, 128);
+        ctx.scale(1.0, 2.2);
+        const grad = ctx.createRadialGradient(0, -48, 2, 0, -2, 54);
+        grad.addColorStop(0.0, 'rgba(255, 246, 214, 0.92)');
+        grad.addColorStop(0.28, 'rgba(255, 240, 196, 0.52)');
+        grad.addColorStop(0.65, 'rgba(255, 232, 175, 0.18)');
+        grad.addColorStop(1.0, 'rgba(255, 230, 170, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(-140, -140, 280, 280);
+        ctx.restore();
+      }
+      // Fade cleanly to 0 before all canvas edges so no rectangular boundary is ever visible
+      const img = ctx.getImageData(0, 0, 256, 256);
+      for (let py = 0; py < 256; py++) {
+        const topFade = Math.min(1, py / 22);
+        const botFade = Math.min(1, (255 - py) / 36);
+        for (let px = 0; px < 256; px++) {
+          const sideFade = Math.min(1, Math.min(px, 255 - px) / 28);
+          const idx = (py * 256 + px) * 4 + 3;
+          img.data[idx] = Math.round(img.data[idx] * topFade * botFade * sideFade);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const createHeadlightConeTexture = (): THREE.CanvasTexture => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0.0, 'rgba(255, 246, 214, 0.95)');
+      grad.addColorStop(0.35, 'rgba(255, 240, 195, 0.40)');
+      grad.addColorStop(0.78, 'rgba(255, 234, 180, 0.08)');
+      grad.addColorStop(1.0, 'rgba(255, 234, 180, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 64, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const headlightPoolMat = new THREE.MeshBasicMaterial({
+    map: createHeadlightPoolTexture(),
+    color: 0xfff3d4,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -4,
+  });
+  const headlightConeMat = new THREE.MeshBasicMaterial({
+    map: createHeadlightConeTexture(),
+    color: 0xfff3d4,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+
+  const carPoolGeom = new THREE.PlaneGeometry(6.2, 13.0);
+  carPoolGeom.rotateX(-Math.PI / 2);
+  const busPoolGeom = new THREE.PlaneGeometry(7.2, 15.0);
+  busPoolGeom.rotateX(-Math.PI / 2);
+  const coneGeom = new THREE.ConeGeometry(1.05, 6.2, 12, 1, true);
+  coneGeom.translate(0, -3.1, 0);
+  coneGeom.rotateX(-Math.PI / 2 + 0.10);
+  const headlightBeams: THREE.Object3D[] = [];
   const tailMat = new THREE.MeshStandardMaterial({
     color: 0xb80808,
     emissive: new THREE.Color(0xff0a06),
@@ -2666,10 +2755,25 @@ export function buildLandscape(
       }
 
       // Headlights (+Z front) & Taillights (-Z rear)
+      const carPool = new THREE.Mesh(carPoolGeom, headlightPoolMat);
+      carPool.position.set(0, 0.16, 2.05 + 6.3);
+      carPool.renderOrder = 3;
+      carPool.visible = false;
+      headlightBeams.push(carPool);
+      car.add(carPool);
+
       for (const lx of [-0.58, 0.58]) {
         const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), headMat);
         hl.position.set(lx, 0.54, 2.05);
         car.add(hl);
+
+        const cone = new THREE.Mesh(coneGeom, headlightConeMat);
+        cone.position.set(lx, 0.54, 2.05);
+        cone.renderOrder = 3;
+        cone.visible = false;
+        headlightBeams.push(cone);
+        car.add(cone);
+
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), tailMat);
         tl.position.set(lx, 0.56, -2.05);
         car.add(tl);
@@ -2921,12 +3025,27 @@ export function buildLandscape(
         }
       }
 
+      const busPool = new THREE.Mesh(busPoolGeom, headlightPoolMat);
+      busPool.position.set(0, 0.18, 5.11 + 7.3);
+      busPool.renderOrder = 3;
+      busPool.visible = false;
+      headlightBeams.push(busPool);
+      bus.add(busPool);
+
       const roundHlGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12);
       roundHlGeom.rotateX(Math.PI / 2);
       for (const lx of [-0.82, 0.82]) {
         const hl = new THREE.Mesh(roundHlGeom, headMat);
         hl.position.set(lx, 0.82, 5.11);
         bus.add(hl);
+
+        const cone = new THREE.Mesh(coneGeom, headlightConeMat);
+        cone.position.set(lx, 0.82, 5.11);
+        cone.renderOrder = 3;
+        cone.visible = false;
+        headlightBeams.push(cone);
+        bus.add(cone);
+
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), tailMat);
         tl.position.set(lx, 0.86, -5.11);
         bus.add(tl);
@@ -3764,6 +3883,13 @@ export function buildLandscape(
         headMat.emissiveIntensity = lampGlow;
         tailMat.emissiveIntensity = Math.min(1.6, Math.max(0.3, windowGlow * 1.15));
         busInteriorMat.emissiveIntensity = Math.min(0.36, Math.max(0.0, (windowGlow - 0.30) * 0.28));
+
+        const beamStrength = THREE.MathUtils.smoothstep(windowGlow, 0.12, 0.55);
+        headlightPoolMat.opacity = beamStrength * 0.72;
+        headlightConeMat.opacity = beamStrength * 0.15;
+        const showBeams = beamStrength > 0.01;
+        for (const b of headlightBeams) b.visible = showBeams;
+
         const defaultCycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
 
         for (const car of trafficCars) {

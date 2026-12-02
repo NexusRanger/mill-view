@@ -243,6 +243,13 @@ export function buildBuildings(
     emissiveIntensity: 0.12,
     roughness: 0.3,
   });
+  const tallWinGlassMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4856,
+    emissive: new THREE.Color(0xffcf82),
+    emissiveIntensity: 0.08,
+    roughness: 0.18,
+    metalness: 0.25,
+  });
   const streetLampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4ad,
     emissive: new THREE.Color(0xffc66d),
@@ -886,38 +893,222 @@ export function buildBuildings(
         group.add(groundGlow);
       }
 
-      // 1: South-Central Main Range (same ridgeH/mainBaseY so NO dip around front stone chimney, clean roof above Middlemoor!)
-      const wSouthMain = makeWing(14.5, 0.2, 42.2, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
-      dunkirkMainWings.push(wSouthMain);
-      const wgSouthMain = addWing(bldg, wSouthMain, true, {
+      // 1a: Middlemoor Mill (4 above-ground storeys, stepped 1.6m forward relative to Coopers Mill)
+      const wMiddlemoor = makeWing(3.2, -0.65, 19.6, 11.7, angLong, mainBaseY, 13.9, 17.6, 4);
+      dunkirkMainWings.push(wMiddlemoor);
+      const wgMiddlemoor = addWing(bldg, wMiddlemoor, true, {
         skipDormers: true,
         skipChimneys: true,
         facadeBaseY: -0.45,
         frontSkipWindows: [
-          [0, 13],
-          [0, 11],
-          [0, 8],
+          [0, 1],
+          [0, 2],
+          [0, 3],
         ],
       });
-      for (const lx of [-16.2, -11.4, -6.6, -2.0, 4.4, 9.8, 15.4]) {
-        addGabledDormer(wgSouthMain, lx, 13.9, 3.7, 10.2, 1);
+      for (const lx of [-4.2, 0.6, 5.4]) {
+        addGabledDormer(wgMiddlemoor, lx, 13.9, 3.7, 11.7, 1);
       }
 
-      // Three Coopers / Middlemoor west-facade front doors aligned cleanly to bays 13 (corner), 11 (Door 11) & 8 (Door 12)
+      // Middlemoor corner water feature + 2 tall glowing windows + Middlemoor front door
+      {
+        const midBays = Math.round(wMiddlemoor.length / 2.85);
+        const midBayW = wMiddlemoor.length / midBays;
+        const midFrontZ = wMiddlemoor.width * 0.5 + 0.02;
+
+        // Two tall ground-floor multi-pane windows (bays 1 & 2) beside the corner water feature
+        for (const bayIdx of [1, 2]) {
+          const lx = -wMiddlemoor.length * 0.5 + (bayIdx + 0.5) * midBayW;
+          const [wx, wz] = uvToXZ(3.2 + lx, -6.6);
+          const relY = sampleY(wx, wz) - mainBaseY;
+          const winW = 1.24;
+          const winH = 2.34;
+
+          const winGroup = new THREE.Group();
+          winGroup.position.set(lx, relY, midFrontZ);
+
+          const frameOuter = new THREE.Mesh(
+            new THREE.BoxGeometry(winW + 0.14, winH + 0.12, 0.10),
+            dormerFrameMat
+          );
+          frameOuter.position.set(0, 0.06 + winH * 0.5, 0);
+          winGroup.add(frameOuter);
+
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 0.14), stoneMat);
+          lintel.position.set(0, 0.06 + winH + 0.09, 0.02);
+          lintel.castShadow = true;
+          winGroup.add(lintel);
+
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), tallWinGlassMat);
+          glass.position.set(0, 0.06 + winH * 0.5, 0.056);
+          winGroup.add(glass);
+
+          // Vertical center mullion + 2 horizontal transoms
+          const vMul = new THREE.Mesh(new THREE.BoxGeometry(0.045, winH, 0.03), dormerFrameMat);
+          vMul.position.set(0, 0.06 + winH * 0.5, 0.062);
+          winGroup.add(vMul);
+          for (const hFrac of [0.34, 0.68]) {
+            const hMul = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.04, 0.03), dormerFrameMat);
+            hMul.position.set(0, 0.06 + winH * hFrac, 0.062);
+            winGroup.add(hMul);
+          }
+
+          wgMiddlemoor.add(winGroup);
+        }
+
+        // Middlemoor front door (bay 3): vision pane, 3-pane fanlight transom, name plaque, lantern & path
+        {
+          const lx = -wMiddlemoor.length * 0.5 + (3 + 0.5) * midBayW;
+          const [dx, dz] = uvToXZ(3.2 + lx, -6.6);
+          const relY = sampleY(dx, dz) - mainBaseY;
+          const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
+          const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
+
+          const doorGroup = new THREE.Group();
+          doorGroup.position.set(lx, relY, midFrontZ);
+
+          const surround = new THREE.Mesh(new THREE.BoxGeometry(1.36, 2.52, 0.12), doorFrameMat);
+          surround.position.set(0, 1.26, 0);
+          surround.castShadow = true;
+          doorGroup.add(surround);
+
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.14, 0.14), stoneMat);
+          lintel.position.set(0, 2.56, 0.02);
+          lintel.castShadow = true;
+          doorGroup.add(lintel);
+
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.02, 0.14), creamDoorMat);
+          leaf.position.set(0, 1.01, 0.02);
+          doorGroup.add(leaf);
+
+          const visionPane = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), tallWinGlassMat);
+          visionPane.position.set(0, 1.56, 0.095);
+          doorGroup.add(visionPane);
+
+          const letterbox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.04), ironMat);
+          letterbox.position.set(0, 0.94, 0.10);
+          doorGroup.add(letterbox);
+
+          // 3-pane glazed fanlight transom above door leaf
+          const transom = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.34), tallWinGlassMat);
+          transom.position.set(0, 2.26, 0.092);
+          doorGroup.add(transom);
+          for (const mx of [-0.18, 0.18]) {
+            const tm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.34, 0.03), dormerFrameMat);
+            tm.position.set(mx, 2.26, 0.098);
+            doorGroup.add(tm);
+          }
+
+          // Dark name plaque & black coach lantern on the right of the door
+          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.04), ironMat);
+          plaque.position.set(1.02, 1.55, 0.04);
+          doorGroup.add(plaque);
+
+          const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.16), ironMat);
+          bracket.position.set(0.86, 2.1, 0.08);
+          doorGroup.add(bracket);
+          const lanternBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+            doorLanternGlassMat
+          );
+          lanternBody.position.set(0.86, 2.08, 0.16);
+          doorGroup.add(lanternBody);
+          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
+          lanternCap.position.set(0.86, 2.24, 0.16);
+          doorGroup.add(lanternCap);
+
+          // Flagstone paved approach path
+          const pathPad = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 3.6), stoneMat);
+          pathPad.position.set(0, 0.03, 1.85);
+          pathPad.receiveShadow = true;
+          doorGroup.add(pathPad);
+
+          wgMiddlemoor.add(doorGroup);
+        }
+
+        // Corner sunken water feature & black iron railings tucked beside the chimney/courtyard wing
+        {
+          const [wx, wz] = uvToXZ(3.2 - 4.0, -7.8);
+          const waterRelY = sampleY(wx, wz) - mainBaseY;
+          const basinGroup = new THREE.Group();
+          basinGroup.position.set(-4.0, waterRelY, midFrontZ - 0.02);
+
+          const poolWaterMat = new THREE.MeshStandardMaterial({
+            color: 0x20322c,
+            roughness: 0.14,
+            metalness: 0.35,
+          });
+          const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 2.3), poolWaterMat);
+          poolWater.rotation.x = -Math.PI / 2;
+          poolWater.position.set(0, -0.16, 1.25);
+          poolWater.receiveShadow = true;
+          basinGroup.add(poolWater);
+
+          const kerbFront = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.28, 0.24), stoneMat);
+          kerbFront.position.set(0, 0.02, 2.52);
+          kerbFront.receiveShadow = true;
+          basinGroup.add(kerbFront);
+
+          // Black iron railings along the front (z = 2.52) and returning beside the door (lx = +2.9)
+          const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.04, 0.04), ironMat);
+          railTopFront.position.set(0, 1.05, 2.52);
+          basinGroup.add(railTopFront);
+          const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(5.85, 0.03, 0.03), ironMat);
+          railMidFront.position.set(0, 0.58, 2.52);
+          basinGroup.add(railMidFront);
+          const postGeom = new THREE.BoxGeometry(0.045, 1.05, 0.045);
+          for (let px = -2.9; px <= 2.91; px += 1.45) {
+            const post = new THREE.Mesh(postGeom, ironMat);
+            post.position.set(px, 0.54, 2.52);
+            basinGroup.add(post);
+          }
+
+          const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 2.55), ironMat);
+          railTopSide.position.set(2.9, 1.05, 1.26);
+          basinGroup.add(railTopSide);
+          const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 2.55), ironMat);
+          railMidSide.position.set(2.9, 0.58, 1.26);
+          basinGroup.add(railMidSide);
+          const sideMidPost = new THREE.Mesh(postGeom, ironMat);
+          sideMidPost.position.set(2.9, 0.54, 1.26);
+          basinGroup.add(sideMidPost);
+
+          wgMiddlemoor.add(basinGroup);
+        }
+      }
+
+      // 1b: Coopers Mill (5 above-ground levels of windows, recessed 1.6m behind Middlemoor)
+      const wCoopers = makeWing(24.3, 0.2, 22.6, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wCoopers);
+      const wgCoopers = addWing(bldg, wCoopers, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        facadeBaseY: -0.45,
+        frontSkipWindows: [
+          [0, 6],
+          [0, 4],
+          [0, 1],
+        ],
+      });
+      for (const lx of [-8.4, -3.2, 2.0, 7.2]) {
+        addGabledDormer(wgCoopers, lx, 13.9, 3.7, 10.2, 1);
+      }
+
+      // Three Coopers west-facade front doors aligned cleanly to bays 6 (corner), 4 (Door 11) & 1 (Door 12)
       {
         const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
         const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
 
-        const baysLong = Math.round(wSouthMain.length / 2.85);
-        const bayWidth = wSouthMain.length / baysLong;
+        const coopersBays = Math.round(wCoopers.length / 2.85);
+        const bayWidth = wCoopers.length / coopersBays;
 
         for (const [bayIdx, isCorner] of [
-          [13, true],
-          [11, false],
-          [8, false],
+          [6, true],
+          [4, false],
+          [1, false],
         ] as [number, boolean][]) {
-          const lx = -wSouthMain.length * 0.5 + (bayIdx + 0.5) * bayWidth;
-          const uDoor = 14.5 + lx;
+          const lx = -wCoopers.length * 0.5 + (bayIdx + 0.5) * bayWidth;
+          const uDoor = 24.3 + lx;
           const [dx, dz] = uvToXZ(uDoor, -5.2);
           const relY = sampleY(dx, dz) - mainBaseY;
           const doorH = 2.12;
@@ -973,7 +1164,7 @@ export function buildBuildings(
             doorGroup.add(stepPad);
           }
 
-          wgSouthMain.add(doorGroup);
+          wgCoopers.add(doorGroup);
         }
       }
 
@@ -1474,6 +1665,7 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
+      tallWinGlassMat.emissiveIntensity = Math.max(0.08, intensity * 1.15);
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);

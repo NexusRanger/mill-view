@@ -206,6 +206,7 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
 
     const mapped = mapWmoCode(code, cloudPct, rainMm, snowCm);
     const humFog = humidity >= 92 ? 0.12 : 0;
+    const windMph = Math.round(windKmh * 0.621371);
 
     return {
       hour,
@@ -219,7 +220,7 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
         isSnow: mapped.isSnow,
         fogBoost: Math.min(1, mapped.fogBoost + humFog),
         tempC,
-        label: `${mapped.desc} · ${tempC.toFixed(1)}°C · ${Math.round(windKmh)} km/h`,
+        label: `${mapped.desc} · ${tempC.toFixed(1)}°C · ${windMph} mph`,
         isLiveNow: true,
       },
     };

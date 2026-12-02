@@ -76,6 +76,7 @@ export function createUI(
   titleCard.innerHTML = `
     <h1>Dunkirk Mills</h1>
     <div class="title-subtitle">Nailsworth Valley · ${metadata.postcode}</div>
+    <div class="title-note">Not for commercial use</div>
   `;
   root.appendChild(titleCard);
 

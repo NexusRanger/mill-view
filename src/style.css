@@ -118,6 +118,13 @@ canvas {
   font-weight: 500;
 }
 
+.title-note {
+  margin-top: 4px;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
 /* Right Collapsible Control Panel */
 .controls-panel {
   position: fixed;

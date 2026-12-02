@@ -1016,17 +1016,12 @@ export function buildBuildings(
           lanternCap.position.set(0.86, 2.24, 0.16);
           doorGroup.add(lanternCap);
 
-          // Flush flagstone paved approach path sitting directly atop the level gravel forecourt
-          const pathPad = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.06, 3.6), stoneMat);
-          pathPad.position.set(0, 0.01, 1.85);
-          pathPad.receiveShadow = true;
-          doorGroup.add(pathPad);
-
           wgMiddlemoor.add(doorGroup);
         }
 
-        // Corner sunken water feature & black iron railings tucked in the corner left of the door (bays 2 & 3)
+        // Corner sunken water feature & black iron railings aligned forward with the courtyard wing stonework
         {
+          const basinDepth = 7.71;
           const basinGroup = new THREE.Group();
           basinGroup.position.set(-1.2, midGroundY, midFrontZ - 0.02);
 
@@ -1035,66 +1030,64 @@ export function buildBuildings(
             roughness: 0.12,
             metalness: 0.38,
           });
-          const poolWater = new THREE.Mesh(new THREE.PlaneGeometry(5.45, 2.25), poolWaterMat);
+          const poolWater = new THREE.Mesh(
+            new THREE.PlaneGeometry(5.45, basinDepth - 0.25),
+            poolWaterMat
+          );
           poolWater.rotation.x = -Math.PI / 2;
-          poolWater.position.set(0, -0.22, 1.25);
+          poolWater.position.set(0, -0.22, basinDepth * 0.5);
           poolWater.receiveShadow = true;
           basinGroup.add(poolWater);
 
           // Solid stone basin retaining walls extending into terrain
           const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.85, 2.1, 0.28), stoneMat);
-          basinFrontWall.position.set(0, -0.95, 2.50);
+          basinFrontWall.position.set(0, -0.95, basinDepth);
           basinFrontWall.castShadow = true;
           basinFrontWall.receiveShadow = true;
           basinGroup.add(basinFrontWall);
 
-          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 2.55), stoneMat);
-          basinSideWall.position.set(2.85, -0.95, 1.25);
+          const basinSideWall = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 2.1, basinDepth + 0.05),
+            stoneMat
+          );
+          basinSideWall.position.set(2.85, -0.95, basinDepth * 0.5);
           basinSideWall.castShadow = true;
           basinSideWall.receiveShadow = true;
           basinGroup.add(basinSideWall);
 
-          // Black iron railings seated atop the coping along the front (z = 2.50) and returning left of the door (x = +2.85)
+          // Black iron railings seated atop the coping along the front (z = basinDepth) and returning left of the door (x = +2.85)
           const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(5.75, 0.04, 0.04), ironMat);
-          railTopFront.position.set(0, 1.08, 2.50);
+          railTopFront.position.set(0, 1.08, basinDepth);
           basinGroup.add(railTopFront);
           const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(5.75, 0.03, 0.03), ironMat);
-          railMidFront.position.set(0, 0.60, 2.50);
+          railMidFront.position.set(0, 0.60, basinDepth);
           basinGroup.add(railMidFront);
           const postGeom = new THREE.BoxGeometry(0.045, 1.02, 0.045);
           for (let px = -2.85; px <= 2.86; px += 1.425) {
             const post = new THREE.Mesh(postGeom, ironMat);
-            post.position.set(px, 0.60, 2.50);
+            post.position.set(px, 0.60, basinDepth);
             basinGroup.add(post);
           }
 
-          const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 2.50), ironMat);
-          railTopSide.position.set(2.85, 1.08, 1.25);
+          const railTopSide = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.04, basinDepth),
+            ironMat
+          );
+          railTopSide.position.set(2.85, 1.08, basinDepth * 0.5);
           basinGroup.add(railTopSide);
-          const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 2.50), ironMat);
-          railMidSide.position.set(2.85, 0.60, 1.25);
+          const railMidSide = new THREE.Mesh(
+            new THREE.BoxGeometry(0.03, 0.03, basinDepth),
+            ironMat
+          );
+          railMidSide.position.set(2.85, 0.60, basinDepth * 0.5);
           basinGroup.add(railMidSide);
-          const sideMidPost = new THREE.Mesh(postGeom, ironMat);
-          sideMidPost.position.set(2.85, 0.60, 1.25);
-          basinGroup.add(sideMidPost);
+          for (const pz of [1.54, 3.08, 4.62, 6.16]) {
+            const sidePost = new THREE.Mesh(postGeom, ironMat);
+            sidePost.position.set(2.85, 0.60, pz);
+            basinGroup.add(sidePost);
+          }
 
           wgMiddlemoor.add(basinGroup);
-
-          // Level Cotswold gravel courtyard forecourt outside Middlemoor door & in front of railings (no green terrain)
-          const gravelMat = new THREE.MeshStandardMaterial({
-            color: 0xc4b598,
-            roughness: 0.94,
-            metalness: 0.02,
-          });
-          const gravelDoorApron = new THREE.Mesh(new THREE.BoxGeometry(8.25, 1.85, 7.35), gravelMat);
-          gravelDoorApron.position.set(5.775, midGroundY - 0.935, midFrontZ - 0.02 + 3.675);
-          gravelDoorApron.receiveShadow = true;
-          wgMiddlemoor.add(gravelDoorApron);
-
-          const gravelRailApron = new THREE.Mesh(new THREE.BoxGeometry(5.85, 1.85, 4.85), gravelMat);
-          gravelRailApron.position.set(-1.275, midGroundY - 0.935, midFrontZ - 0.02 + 2.50 + 2.425);
-          gravelRailApron.receiveShadow = true;
-          wgMiddlemoor.add(gravelRailApron);
         }
       }
 

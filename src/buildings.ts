@@ -361,6 +361,15 @@ export function buildBuildings(
     roughness: 0.9,
     metalness: 0.02,
   });
+  const porchWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf0eee8,
+    roughness: 0.45,
+    metalness: 0.22,
+  });
+  const terracottaMat = new THREE.MeshStandardMaterial({
+    color: 0xb56846,
+    roughness: 0.85,
+  });
   const streetLampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4ad,
     emissive: new THREE.Color(0xffc66d),
@@ -1605,6 +1614,287 @@ export function buildBuildings(
       continue;
     }
 
+    if ((bldg.id === 1105163838 || bldg.name === 'The Gables') && bldg.wings.length >= 2) {
+      const wRear = bldg.wings[0];
+      const wFront = bldg.wings[1];
+
+      // Rear range tied neatly into the twin-gabled front block's eaves & ridge
+      addWing(bldg, { ...wRear, eaveH: 6.4, ridgeH: 9.6, storeys: 2 }, true, {
+        skipChimneys: true,
+        facadeBaseY: 0,
+      });
+
+      const gablesGroup = new THREE.Group();
+      gablesGroup.position.set(wFront.cx, wFront.baseY, wFront.cz);
+      gablesGroup.rotation.y = -wFront.angle;
+
+      const L = wFront.length;
+      const W = wFront.width;
+      const eaveH = 6.4;
+      const roofH = 3.2;
+      const foundationDepth = 4.2;
+      const frontZ = W * 0.5;
+
+      // Above-grade walls (clean stone front face for 3D fenestration; 2-storey cottage side walls)
+      const sideMat = getFacadeMat(2, 2, 'house');
+      const wallBox = new THREE.Mesh(
+        new THREE.BoxGeometry(L, eaveH, W),
+        [sideMat, sideMat, stoneMat, stoneMat, stoneMat, stoneMat]
+      );
+      wallBox.position.y = eaveH * 0.5;
+      wallBox.castShadow = true;
+      wallBox.receiveShadow = true;
+      gablesGroup.add(wallBox);
+
+      // Below-grade stone plinth
+      const plinthBox = new THREE.Mesh(
+        new THREE.BoxGeometry(L, foundationDepth, W),
+        stoneMat
+      );
+      plinthBox.position.y = -foundationDepth * 0.5;
+      plinthBox.castShadow = true;
+      plinthBox.receiveShadow = true;
+      gablesGroup.add(plinthBox);
+
+      // Main side-to-side pitched roof running along X
+      const { roofGeom: mainRoofGeom, gableGeom: mainGableGeom } = createGableRoofGeometry(L, W, roofH, 0.32);
+      const mainRoof = new THREE.Mesh(mainRoofGeom, roofMat);
+      mainRoof.position.y = eaveH;
+      mainRoof.castShadow = true;
+      mainRoof.receiveShadow = true;
+      gablesGroup.add(mainRoof);
+
+      const mainGables = new THREE.Mesh(mainGableGeom, stoneMat);
+      mainGables.position.y = eaveH;
+      mainGables.castShadow = true;
+      mainGables.receiveShadow = true;
+      gablesGroup.add(mainGables);
+
+      const mainRidge = new THREE.Mesh(
+        new THREE.BoxGeometry(L + 0.64, 0.24, 0.34),
+        ridgeMat
+      );
+      mainRidge.position.y = eaveH + roofH + 0.04;
+      mainRidge.castShadow = true;
+      gablesGroup.add(mainRidge);
+
+      // Two symmetrical front-facing cross-gables
+      const gableW = L * 0.5 - 0.04;
+      const hgw = gableW * 0.5;
+      const crossLen = W;
+      const rakeLen = Math.hypot(hgw, roofH);
+      const rakeAngle = Math.atan2(roofH, hgw);
+
+      for (const gx of [-L * 0.25, L * 0.25]) {
+        const { roofGeom: crossRoofGeom, gableGeom: crossGableGeom } = createGableRoofGeometry(
+          crossLen,
+          gableW,
+          roofH,
+          0.22
+        );
+        const crossRoof = new THREE.Mesh(crossRoofGeom, roofMat);
+        crossRoof.rotation.y = Math.PI / 2;
+        crossRoof.position.set(gx, eaveH, 0);
+        crossRoof.castShadow = true;
+        crossRoof.receiveShadow = true;
+        gablesGroup.add(crossRoof);
+
+        const crossGable = new THREE.Mesh(crossGableGeom, stoneMat);
+        crossGable.rotation.y = Math.PI / 2;
+        crossGable.position.set(gx, eaveH, 0);
+        crossGable.castShadow = true;
+        crossGable.receiveShadow = true;
+        gablesGroup.add(crossGable);
+
+        const crossRidge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.30, 0.22, frontZ + 0.26),
+          ridgeMat
+        );
+        crossRidge.position.set(gx, eaveH + roofH + 0.04, (frontZ + 0.26) * 0.5);
+        crossRidge.castShadow = true;
+        gablesGroup.add(crossRidge);
+
+        for (const s of [-1, 1] as const) {
+          const verge = new THREE.Mesh(
+            new THREE.BoxGeometry(rakeLen + 0.14, 0.14, 0.14),
+            stoneMat
+          );
+          verge.position.set(gx + s * hgw * 0.5, eaveH + roofH * 0.5, frontZ + 0.06);
+          verge.rotation.z = -s * rakeAngle;
+          verge.castShadow = true;
+          gablesGroup.add(verge);
+        }
+      }
+
+      // 3D front multi-pane windows with stone sills & drip-mould lintels
+      const addGablesWindow = (x: number, y: number, w: number, h: number, cols: number, rows: number) => {
+        const wg = new THREE.Group();
+        wg.position.set(x, y, frontZ);
+
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.13, 0.18), stoneMat);
+        sill.position.set(0, -h * 0.5 - 0.065, 0.04);
+        sill.castShadow = true;
+        wg.add(sill);
+
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.14, 0.16), stoneMat);
+        lintel.position.set(0, h * 0.5 + 0.07, 0.03);
+        lintel.castShadow = true;
+        wg.add(lintel);
+
+        const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), dormerFrameMat);
+        outerFrame.position.z = 0.02;
+        wg.add(outerFrame);
+
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, h - 0.14, 0.06), tallWinGlassMat);
+        glass.position.z = 0.055;
+        wg.add(glass);
+
+        for (let c = 1; c < cols; c++) {
+          const mx = -w * 0.5 + (c / cols) * w;
+          const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.05, h - 0.08, 0.09), dormerFrameMat);
+          mullion.position.set(mx, 0, 0.06);
+          wg.add(mullion);
+        }
+        for (let r = 1; r < rows; r++) {
+          const my = -h * 0.5 + (r / rows) * h;
+          const transom = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.05, 0.09), dormerFrameMat);
+          transom.position.set(0, my, 0.06);
+          wg.add(transom);
+        }
+
+        gablesGroup.add(wg);
+      };
+
+      // Two ground-floor windows, two upper-storey windows, and two smaller gable attic windows
+      addGablesWindow(-3.35, 1.65, 1.85, 1.65, 3, 3);
+      addGablesWindow(3.35, 1.65, 1.85, 1.65, 3, 3);
+      addGablesWindow(-3.35, 4.65, 1.85, 1.55, 3, 3);
+      addGablesWindow(3.35, 4.65, 1.85, 1.55, 3, 3);
+      addGablesWindow(-L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2);
+      addGablesWindow(L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2);
+
+      // Front entrance door behind the porch
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.32, 0.10), dormerFrameMat);
+      doorFrame.position.set(0, 1.18, frontZ + 0.04);
+      gablesGroup.add(doorFrame);
+
+      const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(1.04, 2.18, 0.08), ironMat);
+      doorPanel.position.set(0, 1.15, frontZ + 0.06);
+      gablesGroup.add(doorPanel);
+
+      const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.92, 0.10), tallWinGlassMat);
+      doorGlass.position.set(0, 1.62, frontZ + 0.07);
+      gablesGroup.add(doorGlass);
+
+      // Stone threshold step under porch
+      const porchStep = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 1.88), stoneMat);
+      porchStep.position.set(0, 0.1, frontZ + 0.92);
+      porchStep.castShadow = true;
+      porchStep.receiveShadow = true;
+      gablesGroup.add(porchStep);
+
+      // White cast-iron porch posts
+      const postPositions: [number, number][] = [
+        [-1.35, frontZ + 0.12],
+        [1.35, frontZ + 0.12],
+        [-1.35, frontZ + 1.72],
+        [1.35, frontZ + 1.72],
+        [-0.62, frontZ + 1.72],
+        [0.62, frontZ + 1.72],
+      ];
+      for (const [px, pz] of postPositions) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.65, 0.08), porchWhiteMat);
+        post.position.set(px, 0.2 + 1.325, pz);
+        post.castShadow = true;
+        gablesGroup.add(post);
+      }
+
+      // Openwork cast-iron lattice side panels (x = ±1.35, z = frontZ + 0.12 .. frontZ + 1.72)
+      for (const sx of [-1.35, 1.35]) {
+        for (const ry of [0.24, 1.42, 2.48]) {
+          const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 1.60), porchWhiteMat);
+          sideRail.position.set(sx, ry, frontZ + 0.92);
+          gablesGroup.add(sideRail);
+        }
+        for (let i = 1; i <= 4; i++) {
+          const lz = frontZ + 0.12 + (i / 5) * 1.60;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.28, 0.04), porchWhiteMat);
+          bar.position.set(sx, 1.38, lz);
+          gablesGroup.add(bar);
+        }
+        const sideFrieze = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 1.66), porchWhiteMat);
+        sideFrieze.position.set(sx, 2.61, frontZ + 0.92);
+        gablesGroup.add(sideFrieze);
+      }
+
+      // Openwork flanking front trellis bays & top frieze (leaving -0.62..+0.62 entry open)
+      for (const s of [-1, 1] as const) {
+        const bayCenterX = s * 0.985;
+        for (const ry of [0.24, 1.42, 2.48]) {
+          const frontRail = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.05, 0.04), porchWhiteMat);
+          frontRail.position.set(bayCenterX, ry, frontZ + 1.72);
+          gablesGroup.add(frontRail);
+        }
+        for (let i = 1; i <= 2; i++) {
+          const lx = s * (0.62 + (i / 3) * 0.73);
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.28, 0.04), porchWhiteMat);
+          bar.position.set(lx, 1.38, frontZ + 1.72);
+          gablesGroup.add(bar);
+        }
+      }
+      const frontFrieze = new THREE.Mesh(new THREE.BoxGeometry(2.78, 0.18, 0.06), porchWhiteMat);
+      frontFrieze.position.set(0, 2.61, frontZ + 1.72);
+      gablesGroup.add(frontFrieze);
+
+      // Hipped dark slate canopy roof over porch
+      const porchRoofGeom = createHippedRoofGeometry(2.96, 1.88, 0.92, 0.65, 0.12);
+      const porchRoof = new THREE.Mesh(porchRoofGeom, roofMat);
+      porchRoof.position.set(0, 2.70, frontZ + 0.92);
+      porchRoof.castShadow = true;
+      porchRoof.receiveShadow = true;
+      gablesGroup.add(porchRoof);
+
+      // Chimney stacks (tall right-end stone stack with 3 pots, left-rear stack with 2 pots)
+      const rightStack = new THREE.Mesh(new THREE.BoxGeometry(1.15, 5.2, 1.45), stoneMat);
+      rightStack.position.set(L * 0.5 - 0.18, 8.8, -0.35);
+      rightStack.castShadow = true;
+      rightStack.receiveShadow = true;
+      gablesGroup.add(rightStack);
+
+      const rightCap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 1.65), stoneMat);
+      rightCap.position.set(L * 0.5 - 0.18, 11.45, -0.35);
+      rightCap.castShadow = true;
+      gablesGroup.add(rightCap);
+
+      for (const pz of [-0.75, -0.35, 0.05]) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.58, 8), terracottaMat);
+        pot.position.set(L * 0.5 - 0.18, 11.82, pz);
+        pot.castShadow = true;
+        gablesGroup.add(pot);
+      }
+
+      const leftStack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 4.4, 1.15), stoneMat);
+      leftStack.position.set(-L * 0.5 + 1.1, 8.4, -2.1);
+      leftStack.castShadow = true;
+      leftStack.receiveShadow = true;
+      gablesGroup.add(leftStack);
+
+      const leftCap = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.22, 1.32), stoneMat);
+      leftCap.position.set(-L * 0.5 + 1.1, 10.65, -2.1);
+      leftCap.castShadow = true;
+      gablesGroup.add(leftCap);
+
+      for (const pz of [-2.35, -1.85]) {
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.58, 8), terracottaMat);
+        pot.position.set(-L * 0.5 + 1.1, 11.0, pz);
+        pot.castShadow = true;
+        gablesGroup.add(pot);
+      }
+
+      group.add(gablesGroup);
+      continue;
+    }
+
     const largestArea = Math.max(...bldg.wings.map((w) => w.length * w.width), 0);
     bldg.wings.forEach((wing) => {
       addWing(bldg, wing, wing.length * wing.width >= largestArea - 0.1);
@@ -1986,6 +2276,8 @@ export function buildBuildings(
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       playnesPavingMat.color.setHex(0x5c5854).lerp(new THREE.Color(0x3a3e48), nf);
+      porchWhiteMat.color.setHex(0xf0eee8).lerp(stoneNightTint, nf);
+      terracottaMat.color.setHex(0xb56846).lerp(brickRoofNightTint, nf);
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }

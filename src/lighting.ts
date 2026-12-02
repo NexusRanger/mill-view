@@ -10,6 +10,7 @@ export interface LightingRig {
     weather: WeatherState
   ) => { windowGlow: number; nightFactor: number; fogColor: THREE.Color; fogDensity: number };
   updateSky: (elapsed: number, weather: WeatherState) => void;
+  setShadowQuality: (size: number) => void;
 }
 
 export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig {
@@ -301,6 +302,8 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     const dayIntensity = (0.28 + dayFactor * (2.12 + sunnyBoost * 1.15)) * cloudAtten;
     const nightIntensity = 0.30 * (1.0 - weather.cloudCover * 0.30);
     sunLight.intensity = THREE.MathUtils.lerp(dayIntensity, nightIntensity, nightFactor);
+    sunLight.castShadow =
+      Boolean(weather.isSunny) || (weather.cloudCover <= 0.45 && nightFactor <= 0.65);
 
     hemiLight.color.setHex(0xbcd6f0).lerp(new THREE.Color(0x2b3e5e), nightFactor);
     hemiLight.groundColor.setHex(0x4c5840).lerp(new THREE.Color(0x141d17), nightFactor);
@@ -333,5 +336,14 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     skyUniforms.uCloudCover.value = weather.cloudCover;
   };
 
-  return { sunLight, sunDir, setAtmosphere, updateSky };
+  const setShadowQuality = (size: number) => {
+    if (sunLight.shadow.mapSize.x === size) return;
+    sunLight.shadow.mapSize.set(size, size);
+    if (sunLight.shadow.map) {
+      sunLight.shadow.map.dispose();
+      sunLight.shadow.map = null;
+    }
+  };
+
+  return { sunLight, sunDir, setAtmosphere, updateSky, setShadowQuality };
 }

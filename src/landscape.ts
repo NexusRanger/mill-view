@@ -23,6 +23,7 @@ export interface LandscapeRig {
   setTreesVisible: (visible: boolean) => void;
   setClearViewEnabled: (enabled: boolean) => void;
   setTrafficVisible: (visible: boolean) => void;
+  setFastMode: (fast: boolean) => void;
   setChristmasMode: (enabled: boolean) => void;
   setWetness: (amount: number) => void;
   setAtmosphere: (
@@ -3233,6 +3234,9 @@ export function buildLandscape(
     },
     setTrafficVisible: (visible: boolean) => {
       trafficGroup.visible = visible;
+    },
+    setFastMode: (fast: boolean) => {
+      if (grassMesh) grassMesh.visible = !fast;
     },
     setChristmasMode: (enabled: boolean) => {
       christmasLightsGroup.visible = enabled;

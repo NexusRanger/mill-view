@@ -6,6 +6,7 @@ export interface UIInitialState {
   hour: number;
   season: Season;
   autoOrbit: boolean;
+  fastMode: boolean;
   weather: WeatherState;
 }
 
@@ -23,6 +24,7 @@ export interface UIActions {
   onToggleAerial: (visible: boolean) => void;
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
+  onToggleFastMode: (fast: boolean) => void;
   onWindowLightsChange: (mode: WindowLightsMode) => void;
   getCastUrl?: () => string;
   onCastActiveChange?: (active: boolean, send?: (msg: string) => void) => void;
@@ -341,6 +343,13 @@ export function createUI(
           <button class="toggle-btn active" id="tog-lights">Lights: Some</button>
           <button class="toggle-btn active" id="tog-aerial">Aerial Imagery</button>
           <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
+          <button
+            class="toggle-btn ${initialState.fastMode ? '' : 'active'}"
+            id="tog-quality"
+            style="grid-column: 1 / -1;"
+          >
+            ${initialState.fastMode ? 'Quality: Fast (Smooth)' : 'Quality: High'}
+          </button>
         </div>
       </div>
     </div>
@@ -544,6 +553,15 @@ export function createUI(
     const mode = lightsOrder[lightsIdx];
     togLights.textContent = lightsLabel[mode];
     actions.onWindowLightsChange(mode);
+  });
+
+  let fastMode = initialState.fastMode;
+  const togQuality = panel.querySelector('#tog-quality') as HTMLButtonElement;
+  togQuality.addEventListener('click', () => {
+    fastMode = !fastMode;
+    togQuality.classList.toggle('active', !fastMode);
+    togQuality.textContent = fastMode ? 'Quality: Fast (Smooth)' : 'Quality: High';
+    actions.onToggleFastMode(fastMode);
   });
 
   const presetBar = document.createElement('nav');

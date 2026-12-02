@@ -64,10 +64,16 @@ async function init() {
   await ensurePasswordUnlocked(appRoot, isCastTv);
 
   let castPerfMode = isCastTv;
-  const targetPixelRatio = (cast: boolean) =>
-    cast ? Math.min(window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2);
+  let fastQualityMode =
+    isCastTv || window.innerWidth <= 768 || (navigator.hardwareConcurrency ?? 8) <= 4;
+  const targetPixelRatio = (cast: boolean, fast: boolean) =>
+    cast
+      ? Math.min(window.devicePixelRatio, 1.5)
+      : fast
+      ? Math.min(window.devicePixelRatio, 1.2)
+      : Math.min(window.devicePixelRatio, 2);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(targetPixelRatio(castPerfMode));
+  renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -127,7 +133,7 @@ async function init() {
 
   const dtmData = new Float32Array(dtmBuf);
 
-  const lighting = buildLighting(scene, isCastTv);
+  const lighting = buildLighting(scene, fastQualityMode);
   const terrain = buildTerrain(
     metadata,
     dtmData,
@@ -140,6 +146,7 @@ async function init() {
   scene.add(buildings.group);
 
   const landscape = buildLandscape(site, terrain.sampleY, isCastTv);
+  landscape.setFastMode(fastQualityMode);
   scene.add(landscape.group);
 
   let activePresetId = initialPreset.id;
@@ -567,6 +574,15 @@ async function init() {
         controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
       },
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
+      onToggleFastMode: (fast) => {
+        fastQualityMode = fast;
+        lighting.setShadowQuality(fast ? 1024 : 2048);
+        landscape.setFastMode(fast);
+        renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        bloomPass.setSize(window.innerWidth, window.innerHeight);
+      },
       onWindowLightsChange: (mode) => {
         windowLightsMode = mode;
         buildings.setWindowOccupancy(
@@ -608,6 +624,7 @@ async function init() {
       hour: currentHour,
       season: currentSeason,
       autoOrbit: true,
+      fastMode: fastQualityMode,
       weather: currentWeather,
     }
   );
@@ -753,7 +770,7 @@ async function init() {
     );
     buildings.updateChristmas(elapsed);
     buildings.updateWaterwheel(dt);
-    if (castPerfMode) {
+    if (castPerfMode || fastQualityMode) {
       renderer.render(scene, camera);
     } else {
       composer.render();

@@ -1492,6 +1492,7 @@ export function buildBuildings(
       const wSouthCross = makeWing(37.1, 0.2, 22.2, 7.4, angCross, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthCross);
       const wgSouthCross = addWing(bldg, wSouthCross, true, {
+        shortStyleOverride: 'mill',
         skipDormers: true,
         skipChimneys: true,
         facadeBaseY: -0.45,

@@ -196,16 +196,44 @@ async function init() {
     );
   };
 
-  let windowLightsMode: WindowLightsMode = 'many';
+  let windowLightsMode: WindowLightsMode = 'some';
 
   const computeWindowOccupancy = (
+    hour: number,
     lightsMode: WindowLightsMode,
     isChristmas: boolean
   ): number => {
-    if (isChristmas && lightsMode === 'many') return 0.94;
-    if (lightsMode === 'many') return 0.9;
-    if (lightsMode === 'some') return 0.52;
-    return 0.2;
+    const h = ((hour % 24) + 24) % 24;
+    const knots: [number, number][] = [
+      [0.0, 0.34],
+      [2.0, 0.16],
+      [4.0, 0.12],
+      [5.5, 0.18],
+      [7.0, 0.56],
+      [8.5, 0.48],
+      [11.0, 0.26],
+      [15.0, 0.32],
+      [17.0, 0.72],
+      [19.5, 0.92],
+      [21.0, 0.94],
+      [22.5, 0.74],
+      [24.0, 0.34],
+    ];
+    let base = 0.5;
+    for (let i = 0; i < knots.length - 1; i++) {
+      const [h0, v0] = knots[i];
+      const [h1, v1] = knots[i + 1];
+      if (h >= h0 && h <= h1) {
+        const t = THREE.MathUtils.clamp((h - h0) / (h1 - h0), 0, 1);
+        const s = t * t * (3 - 2 * t);
+        base = v0 + (v1 - v0) * s;
+        break;
+      }
+    }
+    if (isChristmas) base = Math.max(base, 0.88);
+    if (lightsMode === 'many') return Math.min(0.98, base * 1.32 + 0.14);
+    if (lightsMode === 'few') return Math.max(0.06, base * 0.48);
+    return base;
   };
 
   landscape.setSeason(currentSeason);
@@ -225,7 +253,9 @@ async function init() {
     const dayEnv = currentWeather.isSunny ? 0.24 : 0.52;
     scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, 0.16, nightFactor);
     buildings.setWindowGlow(windowGlow);
-    buildings.setWindowOccupancy(computeWindowOccupancy(windowLightsMode, christmasMode));
+    buildings.setWindowOccupancy(
+      computeWindowOccupancy(currentHour, windowLightsMode, christmasMode)
+    );
     buildings.setNightFactor(nightFactor);
     terrain.setNightFactor(nightFactor);
     landscape.setAtmosphere(
@@ -539,7 +569,9 @@ async function init() {
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
       onWindowLightsChange: (mode) => {
         windowLightsMode = mode;
-        buildings.setWindowOccupancy(computeWindowOccupancy(windowLightsMode, christmasMode));
+        buildings.setWindowOccupancy(
+          computeWindowOccupancy(currentHour, windowLightsMode, christmasMode)
+        );
         pushCastState();
       },
       getCastUrl: () => {

@@ -338,7 +338,7 @@ export function createUI(
           <button class="toggle-btn" id="tog-labels">POI Labels</button>
           <button class="toggle-btn active" id="tog-trees">Trees (${metadata.counts.trees})</button>
           <button class="toggle-btn active" id="tog-clear">Clear View</button>
-          <button class="toggle-btn active" id="tog-lights">Lights: Many</button>
+          <button class="toggle-btn active" id="tog-lights">Lights: Some</button>
           <button class="toggle-btn active" id="tog-aerial">Aerial Imagery</button>
           <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
         </div>
@@ -537,7 +537,7 @@ export function createUI(
     some: 'Lights: Some',
     few: 'Lights: Few',
   };
-  let lightsIdx = 0;
+  let lightsIdx = 1;
   const togLights = panel.querySelector('#tog-lights') as HTMLButtonElement;
   togLights.addEventListener('click', () => {
     lightsIdx = (lightsIdx + 1) % lightsOrder.length;

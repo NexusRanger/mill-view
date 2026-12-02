@@ -57,6 +57,12 @@ const PRESETS: CameraPreset[] = [
     position: [-54, 268, 70],
     target: [0, 5, -35],
   },
+  {
+    id: 'pan',
+    label: 'Pan',
+    position: [-98, 42, -166],
+    target: [-18, 12, -88],
+  },
 ];
 
 async function init() {
@@ -369,6 +375,22 @@ async function init() {
     toTarget: new THREE.Vector3(),
   };
 
+  const panPosCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-98, 42, -166),
+    new THREE.Vector3(-92, 40, 14),
+    new THREE.Vector3(-12, 36, 130),
+    new THREE.Vector3(154, 28, 166),
+  ]);
+  const panTargetCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-18, 12, -88),
+    new THREE.Vector3(-14, 11, -68),
+    new THREE.Vector3(24, 9, -8),
+    new THREE.Vector3(72, 7, 52),
+  ]);
+  const panMode = { active: initialPreset.id === 'pan', phase: 0, legDuration: 42 };
+  const panPosTmp = new THREE.Vector3();
+  const panTargetTmp = new THREE.Vector3();
+
   const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
     flight.fromPos.copy(camera.position);
     flight.toPos.set(...pos);
@@ -381,6 +403,14 @@ async function init() {
 
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
+    if (preset.id === 'pan') {
+      panMode.active = true;
+      panMode.phase = 0;
+      controls.autoRotate = false;
+      flyTo(preset.position, preset.target, 1.35);
+      return;
+    }
+    panMode.active = false;
     if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
       const curDx = camera.position.x - controls.target.x;
       const curDz = camera.position.z - controls.target.z;
@@ -695,6 +725,7 @@ async function init() {
 
   controls.addEventListener('start', () => {
     flight.active = false;
+    panMode.active = false;
     ui.hideHint();
   });
 
@@ -729,6 +760,13 @@ async function init() {
       camera.position.lerpVectors(flight.fromPos, flight.toPos, s);
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, s);
       if (flight.t >= 1) flight.active = false;
+    } else if (panMode.active) {
+      panMode.phase += (dt * Math.PI) / panMode.legDuration;
+      const u = 0.5 - 0.5 * Math.cos(panMode.phase);
+      panPosCurve.getPoint(u, panPosTmp);
+      panTargetCurve.getPoint(u, panTargetTmp);
+      camera.position.copy(panPosTmp);
+      controls.target.copy(panTargetTmp);
     }
 
     controls.update();

@@ -3029,7 +3029,7 @@ export function buildLandscape(
       }
 
       // Dynamic Sightline Tree Auto-Removal (Clear View)
-      const fadeStep = Math.min(1, dt * 6.5);
+      const fadeStep = Math.min(1, dt * 1.15);
       for (const batch of batches) {
         let changed = false;
         const isWinterDeciduous = activeSeason === 'winter' && batch.species !== 'conifer';

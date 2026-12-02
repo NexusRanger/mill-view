@@ -95,6 +95,13 @@ export function createUI(
   fsBtn.innerHTML = `${expandSvg}<span>Fullscreen</span>`;
   root.appendChild(fsBtn);
 
+  const fsWeatherPill = document.createElement('div');
+  fsWeatherPill.className = 'fs-weather-pill glass';
+  fsWeatherPill.id = 'fs-weather-pill';
+  fsWeatherPill.innerHTML = '<span class="fs-weather-dot"></span><span id="fs-weather-text"></span>';
+  root.appendChild(fsWeatherPill);
+  const fsWeatherText = fsWeatherPill.querySelector('#fs-weather-text') as HTMLElement;
+
   let idleTimer: number | null = null;
   const resetIdleTimer = () => {
     document.body.classList.remove('tv-idle');
@@ -102,7 +109,7 @@ export function createUI(
     if (document.body.classList.contains('tv-fullscreen')) {
       idleTimer = window.setTimeout(() => {
         document.body.classList.add('tv-idle');
-      }, 3000);
+      }, 4000);
     }
   };
 
@@ -137,6 +144,7 @@ export function createUI(
   document.addEventListener('fullscreenchange', () => {
     applyFullscreenUi(Boolean(document.fullscreenElement));
   });
+  window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
   window.addEventListener('pointermove', resetIdleTimer, { passive: true });
   window.addEventListener('keydown', resetIdleTimer, { passive: true });
   window.addEventListener('touchstart', resetIdleTimer, { passive: true });
@@ -373,6 +381,7 @@ export function createUI(
     nowActive = active;
     nowBtn.classList.toggle('active', active);
     weatherDashBtn.classList.toggle('hidden', !active);
+    document.body.classList.toggle('now-live-active', active);
   };
 
   const syncVisualControls = (
@@ -407,6 +416,9 @@ export function createUI(
     });
 
     setNowActive(weather.isLiveNow);
+    if (weather.isLiveNow) {
+      fsWeatherText.textContent = `${formatHour(hour)} UK · ${weather.label}`;
+    }
     if (statusText !== undefined) {
       liveStatus.textContent = statusText;
     } else if (!weather.isLiveNow) {

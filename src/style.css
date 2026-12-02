@@ -504,16 +504,16 @@ input[type='range'] {
   transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
-body.tv-fullscreen .title-card,
-body.tv-fullscreen .controls-panel,
-body.tv-fullscreen .info-card,
-body.tv-fullscreen .controls-hint {
+body.tv-fullscreen.tv-idle .title-card,
+body.tv-fullscreen.tv-idle .controls-panel,
+body.tv-fullscreen.tv-idle .info-card,
+body.tv-fullscreen.tv-idle .controls-hint {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translateY(-10px);
 }
 
-body.tv-fullscreen .preset-bar {
+body.tv-fullscreen.tv-idle .preset-bar {
   opacity: 0 !important;
   pointer-events: none !important;
   transform: translate(-50%, 14px);
@@ -526,6 +526,35 @@ body.tv-fullscreen.tv-idle .fullscreen-btn {
 
 body.tv-fullscreen.tv-idle {
   cursor: none;
+}
+
+.fs-weather-pill {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  z-index: 24;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #e4faeb;
+  border-color: rgba(116, 214, 148, 0.48);
+  pointer-events: none;
+}
+
+.fs-weather-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6ee799;
+  box-shadow: 0 0 8px rgba(110, 231, 153, 0.9);
+}
+
+body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
+  display: flex;
 }
 
 body.cast-tv-mode .title-card,

@@ -13,7 +13,12 @@ import { buildLighting } from './lighting';
 import { buildTerrain } from './terrain';
 import type { CameraPreset, Metadata, PoiData, Season, SiteData, WeatherState } from './types';
 import { createUI, type WindowLightsMode } from './ui';
-import { DEFAULT_WEATHER, PRESET_WEATHERS, fetchLiveWeatherAtDunkirk } from './weather';
+import {
+  DEFAULT_WEATHER,
+  PRESET_WEATHERS,
+  fetchLiveWeatherAtDunkirk,
+  getUkNowTimeAndSeason,
+} from './weather';
 
 const PRESETS: CameraPreset[] = [
   {
@@ -778,6 +783,48 @@ async function init() {
   };
 
   animate();
+
+  // Keep "Now (Live)" synced with UK clock every minute & live weather every 5 minutes
+  let liveRefreshCount = 0;
+  window.setInterval(async () => {
+    if (!currentWeather.isLiveNow) return;
+    liveRefreshCount++;
+    if (liveRefreshCount % 5 === 0) {
+      const live = await fetchLiveWeatherAtDunkirk();
+      if (!currentWeather.isLiveNow) return;
+      currentHour = live.hour;
+      if (live.season !== currentSeason) {
+        currentSeason = live.season;
+        landscape.setSeason(currentSeason);
+        terrain.setSeason(currentSeason);
+      }
+      currentWeather = live.weather;
+      applyAtmosphere();
+      const sLabel = currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1);
+      ui.syncState(
+        currentHour,
+        currentSeason,
+        currentWeather,
+        `Live · ${live.timeStr} UK · ${sLabel} · ${currentWeather.label}`
+      );
+    } else {
+      const { hour, timeStr, season } = getUkNowTimeAndSeason();
+      currentHour = hour;
+      if (season !== currentSeason) {
+        currentSeason = season;
+        landscape.setSeason(currentSeason);
+        terrain.setSeason(currentSeason);
+      }
+      applyAtmosphere();
+      const sLabel = currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1);
+      ui.syncState(
+        currentHour,
+        currentSeason,
+        currentWeather,
+        `Live · ${timeStr} UK · ${sLabel} · ${currentWeather.label}`
+      );
+    }
+  }, 60_000);
 }
 
 init().catch((err) => {

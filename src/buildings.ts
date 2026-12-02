@@ -670,7 +670,7 @@ export function buildBuildings(
           const doorH = 2.16;
 
           const doorGroup = new THREE.Group();
-          doorGroup.position.set(lx, relY, -5.12);
+          doorGroup.position.set(lx, relY, 5.12);
 
           // Cream/stone surround & curved-top lintel
           const surround = new THREE.Mesh(
@@ -683,16 +683,16 @@ export function buildBuildings(
 
           // Cream painted timber door leaf
           const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.06, doorH, 0.14), creamDoorMat);
-          leaf.position.set(0, doorH * 0.5, -0.02);
+          leaf.position.set(0, doorH * 0.5, 0.02);
           doorGroup.add(leaf);
 
           // Dark letterbox & handle
           const letterbox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.04), ironMat);
-          letterbox.position.set(0, 1.02, -0.10);
+          letterbox.position.set(0, 1.02, 0.10);
           doorGroup.add(letterbox);
 
           const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.05), ironMat);
-          handle.position.set(0.36, 1.0, -0.10);
+          handle.position.set(0.36, 1.0, 0.10);
           doorGroup.add(handle);
 
           // Black wall lantern above the door
@@ -700,16 +700,16 @@ export function buildBuildings(
             new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
             lanternGlassMat
           );
-          lanternBody.position.set(0, doorH + 0.34, -0.14);
+          lanternBody.position.set(0, doorH + 0.34, 0.14);
           doorGroup.add(lanternBody);
 
           const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
-          lanternCap.position.set(0, doorH + 0.50, -0.14);
+          lanternCap.position.set(0, doorH + 0.50, 0.14);
           doorGroup.add(lanternCap);
 
           if (isCorner) {
             const stepPad = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.10, 0.65), doorFrameMat);
-            stepPad.position.set(0, 0.05, -0.32);
+            stepPad.position.set(0, 0.05, 0.32);
             stepPad.receiveShadow = true;
             doorGroup.add(stepPad);
           }

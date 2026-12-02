@@ -1336,8 +1336,8 @@ export function buildBuildings(
         }
       }
 
-      // 1b: Coopers Mill (5 above-ground levels of windows, recessed 1.6m behind Middlemoor)
-      const wCoopers = makeWing(24.3, 0.2, 22.6, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
+      // 1b: Coopers Mill (5 above-ground levels of windows, ridge continuing straight to south end u = 46.8)
+      const wCoopers = makeWing(29.9, 0.2, 33.8, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wCoopers);
       const wgCoopers = addWing(bldg, wCoopers, true, {
         skipDormers: true,
@@ -1349,7 +1349,7 @@ export function buildBuildings(
           [0, 1],
         ],
       });
-      for (const lx of [-8.4, -3.2, 2.0, 7.2]) {
+      for (const lx of [-13.6, -8.5, -3.4, 1.5, 14.0]) {
         addGabledDormer(wgCoopers, lx, 13.9, 3.7, 10.2, 1);
       }
 
@@ -1367,7 +1367,7 @@ export function buildBuildings(
           [1, false],
         ] as [number, boolean][]) {
           const lx = -wCoopers.length * 0.5 + (bayIdx + 0.5) * bayWidth;
-          const uDoor = 24.3 + lx;
+          const uDoor = 29.9 + lx;
           const [dx, dz] = uvToXZ(uDoor, -5.2);
           const relY = sampleY(dx, dz) - mainBaseY;
           const doorH = 2.12;
@@ -1488,38 +1488,29 @@ export function buildBuildings(
         group.add(porch);
       }
 
-      // 5 & 6: Coopers Mill South End — West cross-gable with round stone oculus + single blank South gable
-      const wSouthWestGable = makeWing(38.0, -4.5, 11.6, 8.8, angCross, mainBaseY, 13.9, 17.6, 5);
-      dunkirkMainWings.push(wSouthWestGable);
-      const wgSouthWestGable = addWing(bldg, wSouthWestGable, true, {
+      // 5: Coopers Mill South Cross-Transept (forms a true + cross with wCoopers, projecting 6m W & E)
+      const wSouthCross = makeWing(37.1, 0.2, 22.2, 7.4, angCross, mainBaseY, 13.9, 17.6, 5);
+      dunkirkMainWings.push(wSouthCross);
+      const wgSouthCross = addWing(bldg, wSouthCross, true, {
         skipDormers: true,
         skipChimneys: true,
         facadeBaseY: -0.45,
       });
-      addGabledDormer(wgSouthWestGable, -2.4, 13.9, 3.7, 8.8, 1);
+      addGabledDormer(wgSouthCross, -8.0, 13.9, 3.7, 7.4, 1);
 
       const oculusRing = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 8, 20), stoneMat);
       oculusRing.rotation.y = Math.PI / 2;
-      oculusRing.position.set(-5.84, 15.56, 0);
-      wgSouthWestGable.add(oculusRing);
+      oculusRing.position.set(-11.14, 15.56, 0);
+      wgSouthCross.add(oculusRing);
 
       const oculusGlass = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), skylightMat);
       oculusGlass.rotation.y = -Math.PI / 2;
-      oculusGlass.position.set(-5.86, 15.56, 0);
-      wgSouthWestGable.add(oculusGlass);
-
-      const wSouthEastGable = makeWing(39.0, 4.6, 11.2, 9.4, angLong, mainBaseY, 13.9, 17.6, 5);
-      dunkirkMainWings.push(wSouthEastGable);
-      const wgSouthEastGable = addWing(bldg, wSouthEastGable, true, {
-        skipDormers: true,
-        skipChimneys: true,
-        facadeBaseY: -0.45,
-      });
-      addGabledDormer(wgSouthEastGable, 2.2, 13.9, 3.7, 9.4, 1);
+      oculusGlass.position.set(-11.16, 15.56, 0);
+      wgSouthCross.add(oculusGlass);
 
       // Small 1-Storey Cotswold Stone Extension with Hipped Slate Roof at Far South End (Photo 3)
       {
-        const [ex, ez] = uvToXZ(44.6, 3.6);
+        const [ex, ez] = uvToXZ(48.6, 1.8);
         const extBaseY = sampleY(ex, ez);
         const ext = new THREE.Group();
         ext.position.set(ex, extBaseY, ez);

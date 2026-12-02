@@ -605,8 +605,16 @@ async function init() {
       },
       onToggleTrees: (visible) => landscape.setTreesVisible(visible),
       onToggleAutoOrbit: (enabled) => {
-        controls.autoRotate = enabled;
-        controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+        if (!enabled) {
+          panMode.active = false;
+          controls.autoRotate = false;
+        } else if (activePresetId === 'pan') {
+          panMode.active = true;
+          controls.autoRotate = false;
+        } else {
+          controls.autoRotate = true;
+          controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+        }
       },
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
       onToggleFastMode: (fast) => {

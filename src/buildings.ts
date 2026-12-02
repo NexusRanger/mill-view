@@ -299,10 +299,10 @@ export function buildBuildings(
     envMapIntensity: 1.15,
   });
   const featureWaterMat = new THREE.MeshStandardMaterial({
-    color: 0x2a648a,
+    color: 0x163854,
     roughness: 0.14,
-    metalness: 0.22,
-    envMapIntensity: 1.25,
+    metalness: 0.2,
+    envMapIntensity: 1.15,
   });
   const makeGravelPatchTex = (
     r: number,
@@ -942,12 +942,53 @@ export function buildBuildings(
         leg2Wall.receiveShadow = true;
         playnesWalkGroup.add(leg2Wall);
 
-        // Sunken tailrace water pool & culvert emergence froth
-        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(26.6, 6.8), featureWaterMat);
+        // Raised stone patio in the NW inner corner (lx = -14.6..-8.4, z = 5.10..12.6)
+        const patioDeck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 7.5), stoneMat);
+        patioDeck.position.set(-11.5, walkY - 0.11, 8.85);
+        patioDeck.receiveShadow = true;
+        playnesWalkGroup.add(patioDeck);
+
+        const patioSouthWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.2, 7.5), stoneMat);
+        patioSouthWall.position.set(-8.4, walkY - 1.1, 8.85);
+        patioSouthWall.castShadow = true;
+        patioSouthWall.receiveShadow = true;
+        playnesWalkGroup.add(patioSouthWall);
+
+        const patioWestWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 0.36), stoneMat);
+        patioWestWall.position.set(-11.5, walkY - 1.1, 12.6);
+        patioWestWall.castShadow = true;
+        patioWestWall.receiveShadow = true;
+        playnesWalkGroup.add(patioWestWall);
+
+        // Back-stream emergence arch under Playnes Mill between the patio and the front doorway (lx = -6.3)
+        const streamArchOpen = new THREE.Mesh(
+          new THREE.CircleGeometry(0.85, 18, 0, Math.PI),
+          culvertHoleMat
+        );
+        streamArchOpen.position.set(-6.3, walkY - 1.05, 5.14);
+        playnesWalkGroup.add(streamArchOpen);
+        const streamArchLower = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.35), culvertHoleMat);
+        streamArchLower.position.set(-6.3, walkY - 1.22, 5.14);
+        playnesWalkGroup.add(streamArchLower);
+        const streamArchRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.85, 0.14, 8, 18, Math.PI),
+          stoneMat
+        );
+        streamArchRing.position.set(-6.3, walkY - 1.05, 5.15);
+        playnesWalkGroup.add(streamArchRing);
+
+        // Sunken tailrace water contained south/right of the patio (main basin + back-stream inlet)
+        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(20.55, 6.95), featureWaterMat);
         tailWater.rotation.x = -Math.PI / 2;
-        tailWater.position.set(-1.2, walkY - 1.15, 10.95);
+        tailWater.position.set(1.875, walkY - 1.15, 10.875);
         tailWater.receiveShadow = true;
         playnesWalkGroup.add(tailWater);
+
+        const inletWater = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.45), featureWaterMat);
+        inletWater.rotation.x = -Math.PI / 2;
+        inletWater.position.set(-6.3, walkY - 1.15, 6.325);
+        inletWater.receiveShadow = true;
+        playnesWalkGroup.add(inletWater);
 
         const frothMat = new THREE.MeshBasicMaterial({
           color: 0xdcebf0,
@@ -960,6 +1001,12 @@ export function buildBuildings(
         froth.scale.set(1.2, 1.5, 1);
         froth.position.set(-1.0, walkY - 1.13, 8.1);
         playnesWalkGroup.add(froth);
+
+        const streamFroth = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), frothMat);
+        streamFroth.rotation.x = -Math.PI / 2;
+        streamFroth.scale.set(1.15, 1.35, 1);
+        streamFroth.position.set(-6.3, walkY - 1.13, 5.95);
+        playnesWalkGroup.add(streamFroth);
 
         // Black iron railings along the left doorway return, Leg 1, Leg 2, and west roadway edge
         const addRailingSegment = (x0: number, z0: number, x1: number, z1: number, stepM: number) => {
@@ -1930,7 +1977,7 @@ export function buildBuildings(
       dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
       redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
       roofMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
-      featureWaterMat.color.setHex(0x2a648a).lerp(new THREE.Color(0x163854), nf);
+      featureWaterMat.color.setHex(0x163854).lerp(new THREE.Color(0x0c1f33), nf);
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       for (const entry of facadeEntries) {

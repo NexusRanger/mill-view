@@ -377,17 +377,17 @@ async function init() {
 
   const panPosCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-98, 42, -166),
-    new THREE.Vector3(-92, 40, 14),
-    new THREE.Vector3(-12, 36, 130),
+    new THREE.Vector3(-148, 88, 30),
+    new THREE.Vector3(18, 48, 178),
     new THREE.Vector3(154, 28, 166),
   ]);
   const panTargetCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-18, 12, -88),
-    new THREE.Vector3(-14, 11, -68),
-    new THREE.Vector3(24, 9, -8),
+    new THREE.Vector3(-12, 10, -48),
+    new THREE.Vector3(32, 9, 8),
     new THREE.Vector3(72, 7, 52),
   ]);
-  const panMode = { active: initialPreset.id === 'pan', phase: 0, legDuration: 42 };
+  const panMode = { active: initialPreset.id === 'pan', t: 0, dir: 1 as 1 | -1, legDuration: 30 };
   const panPosTmp = new THREE.Vector3();
   const panTargetTmp = new THREE.Vector3();
 
@@ -405,7 +405,8 @@ async function init() {
     activePresetId = preset.id;
     if (preset.id === 'pan') {
       panMode.active = true;
-      panMode.phase = 0;
+      panMode.t = 0;
+      panMode.dir = 1;
       controls.autoRotate = false;
       flyTo(preset.position, preset.target, 1.35);
       return;
@@ -725,9 +726,28 @@ async function init() {
 
   controls.addEventListener('start', () => {
     flight.active = false;
-    panMode.active = false;
     ui.hideHint();
   });
+
+  // Cancel Pan only on intentional drag or wheel zoom, not simple screen clicks/taps
+  let panDownX = 0;
+  let panDownY = 0;
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    panDownX = e.clientX;
+    panDownY = e.clientY;
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (panMode.active && e.buttons !== 0 && Math.hypot(e.clientX - panDownX, e.clientY - panDownY) > 6) {
+      panMode.active = false;
+    }
+  });
+  renderer.domElement.addEventListener(
+    'wheel',
+    () => {
+      if (panMode.active) panMode.active = false;
+    },
+    { passive: true }
+  );
 
   window.addEventListener('resize', () => {
     const w = window.innerWidth;
@@ -761,8 +781,16 @@ async function init() {
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, s);
       if (flight.t >= 1) flight.active = false;
     } else if (panMode.active) {
-      panMode.phase += (dt * Math.PI) / panMode.legDuration;
-      const u = 0.5 - 0.5 * Math.cos(panMode.phase);
+      panMode.t += (dt / panMode.legDuration) * panMode.dir;
+      if (panMode.t >= 1) {
+        panMode.t = 1;
+        panMode.dir = -1;
+      } else if (panMode.t <= 0) {
+        panMode.t = 0;
+        panMode.dir = 1;
+      }
+      const s = panMode.t * panMode.t * (3 - 2 * panMode.t);
+      const u = s * 0.4 + panMode.t * 0.6;
       panPosCurve.getPoint(u, panPosTmp);
       panTargetCurve.getPoint(u, panTargetTmp);
       camera.position.copy(panPosTmp);

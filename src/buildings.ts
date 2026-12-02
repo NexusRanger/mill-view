@@ -356,6 +356,11 @@ export function buildBuildings(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  const playnesPavingMat = new THREE.MeshStandardMaterial({
+    color: 0x5c5854,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
   const streetLampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4ad,
     emissive: new THREE.Color(0xffc66d),
@@ -895,7 +900,7 @@ export function buildBuildings(
         const playnesWalkGroup = new THREE.Group();
 
         // Leg 1: paved deck & retaining wall along wgNorthMain (lx = -4.2..+14.53, z = 5.10..7.50)
-        const leg1Deck = new THREE.Mesh(new THREE.BoxGeometry(18.73, 0.18, 2.4), stoneMat);
+        const leg1Deck = new THREE.Mesh(new THREE.BoxGeometry(18.73, 0.18, 2.4), playnesPavingMat);
         leg1Deck.position.set(5.165, walkY - 0.09, 6.3);
         leg1Deck.receiveShadow = true;
         playnesWalkGroup.add(leg1Deck);
@@ -931,7 +936,7 @@ export function buildBuildings(
         playnesWalkGroup.add(culvertRing);
 
         // Leg 2: paved deck & retaining wall turning right along wCourtyard's north wall out to the front roadway
-        const leg2Deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 6.91), stoneMat);
+        const leg2Deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 6.91), playnesPavingMat);
         leg2Deck.position.set(13.33, walkY - 0.09, 10.955);
         leg2Deck.receiveShadow = true;
         playnesWalkGroup.add(leg2Deck);
@@ -942,20 +947,20 @@ export function buildBuildings(
         leg2Wall.receiveShadow = true;
         playnesWalkGroup.add(leg2Wall);
 
-        // Raised stone patio in the NW inner corner (lx = -14.6..-8.4, z = 5.10..12.6)
-        const patioDeck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 7.5), stoneMat);
-        patioDeck.position.set(-11.5, walkY - 0.11, 8.85);
+        // Raised stone patio in the NW inner corner (lx = -14.6..-11.5, z = 5.10..12.6)
+        const patioDeck = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 7.5), playnesPavingMat);
+        patioDeck.position.set(-13.05, walkY - 0.11, 8.85);
         patioDeck.receiveShadow = true;
         playnesWalkGroup.add(patioDeck);
 
         const patioSouthWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.2, 7.5), stoneMat);
-        patioSouthWall.position.set(-8.4, walkY - 1.1, 8.85);
+        patioSouthWall.position.set(-11.5, walkY - 1.1, 8.85);
         patioSouthWall.castShadow = true;
         patioSouthWall.receiveShadow = true;
         playnesWalkGroup.add(patioSouthWall);
 
-        const patioWestWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 0.36), stoneMat);
-        patioWestWall.position.set(-11.5, walkY - 1.1, 12.6);
+        const patioWestWall = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 0.36), stoneMat);
+        patioWestWall.position.set(-13.05, walkY - 1.1, 12.6);
         patioWestWall.castShadow = true;
         patioWestWall.receiveShadow = true;
         playnesWalkGroup.add(patioWestWall);
@@ -978,15 +983,15 @@ export function buildBuildings(
         playnesWalkGroup.add(streamArchRing);
 
         // Sunken tailrace water contained south/right of the patio (main basin + back-stream inlet)
-        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(20.55, 6.95), featureWaterMat);
+        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(23.65, 6.95), featureWaterMat);
         tailWater.rotation.x = -Math.PI / 2;
-        tailWater.position.set(1.875, walkY - 1.15, 10.875);
+        tailWater.position.set(0.325, walkY - 1.15, 10.875);
         tailWater.receiveShadow = true;
         playnesWalkGroup.add(tailWater);
 
-        const inletWater = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.45), featureWaterMat);
+        const inletWater = new THREE.Mesh(new THREE.PlaneGeometry(7.3, 2.45), featureWaterMat);
         inletWater.rotation.x = -Math.PI / 2;
-        inletWater.position.set(-6.3, walkY - 1.15, 6.325);
+        inletWater.position.set(-7.85, walkY - 1.15, 6.325);
         inletWater.receiveShadow = true;
         playnesWalkGroup.add(inletWater);
 
@@ -1980,6 +1985,7 @@ export function buildBuildings(
       featureWaterMat.color.setHex(0x163854).lerp(new THREE.Color(0x0c1f33), nf);
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
+      playnesPavingMat.color.setHex(0x5c5854).lerp(new THREE.Color(0x3a3e48), nf);
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }

@@ -225,7 +225,7 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
 
     const elevDeg = THREE.MathUtils.radToDeg(alt);
     const nightFactor = 1.0 - THREE.MathUtils.smoothstep(elevDeg, -10, -1);
-    const dayFactor = THREE.MathUtils.smoothstep(elevDeg, -4, 26);
+    const dayFactor = THREE.MathUtils.smoothstep(elevDeg, -1.5, 22);
     const goldenFactor =
       THREE.MathUtils.smoothstep(elevDeg, -5, 6) *
       (1.0 - THREE.MathUtils.smoothstep(elevDeg, 6, 22));
@@ -248,14 +248,14 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
       .lerp(new THREE.Color(0x5d6773), overcastMix * 0.72)
       .lerp(new THREE.Color(0x2867b2), sunnyBoost * 0.55)
       .lerp(new THREE.Color(season === 'summer' ? 0x1659c2 : 0x2268cc), blueSkyBoost * 0.82);
-    const zenithDusk = new THREE.Color(0x212c4a).lerp(new THREE.Color(0x313844), overcastMix * 0.5);
+    const zenithDusk = new THREE.Color(0x16203a).lerp(new THREE.Color(0x28303d), overcastMix * 0.5);
     const zenithNight = new THREE.Color(0x080f1d);
 
     const horizonDay = new THREE.Color(season === 'autumn' ? 0xe3e4d6 : 0xd6e5dc)
       .lerp(new THREE.Color(0xa0aaa4), overcastMix * 0.78)
       .lerp(new THREE.Color(season === 'summer' ? 0x8cc4f4 : 0x9bcdf5), blueSkyBoost * 0.85);
-    const horizonGold = new THREE.Color(0xe6ad74);
-    const horizonDusk = new THREE.Color(0x5b615d);
+    const horizonGold = new THREE.Color(0xc97d4c);
+    const horizonDusk = new THREE.Color(0x3e4552);
     const horizonNight = new THREE.Color(0x101920);
     const mistPearl = new THREE.Color(0xcbd6dc);
     const mistBlend = THREE.MathUtils.smoothstep(weather.fogBoost, 0.55, 0.95);
@@ -299,7 +299,7 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     skyUniforms.uSunGlow.value = 0.35 + goldenFactor * 0.85 + sunnyBoost * 0.45;
 
     const cloudAtten = 1.0 - weather.cloudCover * 0.62;
-    const dayIntensity = (0.28 + dayFactor * (2.12 + sunnyBoost * 1.15)) * cloudAtten;
+    const dayIntensity = (0.18 + dayFactor * (2.22 + sunnyBoost * 1.15)) * cloudAtten;
     const nightIntensity = 0.30 * (1.0 - weather.cloudCover * 0.30);
     sunLight.intensity = THREE.MathUtils.lerp(dayIntensity, nightIntensity, nightFactor);
     sunLight.castShadow =
@@ -308,13 +308,13 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     hemiLight.color.setHex(0xbcd6f0).lerp(new THREE.Color(0x2b3e5e), nightFactor);
     hemiLight.groundColor.setHex(0x4c5840).lerp(new THREE.Color(0x141d17), nightFactor);
     hemiLight.intensity =
-      (0.32 + dayFactor * 0.44 + weather.cloudCover * 0.14) *
+      (0.22 + dayFactor * 0.54 + weather.cloudCover * 0.12) *
       (1.0 - nightFactor * 0.62) *
       (1.0 - sunnyBoost * 0.44);
 
     fillLight.color.setHex(0x9dc2e6).lerp(new THREE.Color(0x476496), nightFactor);
     fillLight.intensity =
-      (0.22 + dayFactor * 0.25) * (1.0 - nightFactor * 0.66) * (1.0 - sunnyBoost * 0.65);
+      (0.14 + dayFactor * 0.33) * (1.0 - nightFactor * 0.66) * (1.0 - sunnyBoost * 0.65);
 
     fog.color.copy(skyUniforms.uHorizonColor.value);
     const heavyMist = Math.pow(Math.max(0, weather.fogBoost - 0.5), 2) * 0.0088;

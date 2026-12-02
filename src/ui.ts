@@ -49,10 +49,10 @@ function formatHour(hour: number): string {
 }
 
 const SEASON_SOLAR: Record<Season, { dawn: number; noon: number; dusk: number; night: number }> = {
-  winter: { dawn: 8.0, noon: 12.25, dusk: 16.5, night: 21.5 },
-  autumn: { dawn: 7.0, noon: 12.5, dusk: 18.0, night: 21.75 },
-  spring: { dawn: 6.25, noon: 12.5, dusk: 19.25, night: 22.0 },
-  summer: { dawn: 5.25, noon: 13.0, dusk: 20.5, night: 22.5 },
+  winter: { dawn: 8.0, noon: 12.25, dusk: 16.75, night: 21.5 },
+  autumn: { dawn: 7.0, noon: 12.5, dusk: 18.55, night: 21.75 },
+  spring: { dawn: 6.25, noon: 12.5, dusk: 20.15, night: 22.0 },
+  summer: { dawn: 5.25, noon: 13.0, dusk: 21.55, night: 22.5 },
 };
 
 export function createUI(
@@ -101,6 +101,38 @@ export function createUI(
   root.appendChild(fsWeatherPill);
   const fsWeatherText = fsWeatherPill.querySelector('#fs-weather-text') as HTMLElement;
 
+  const nowFsToast = document.createElement('div');
+  nowFsToast.className = 'now-fs-toast glass';
+  nowFsToast.innerHTML = `
+    <span>Live 'Now' view is best viewed in Full Screen</span>
+    <button type="button" class="now-fs-go">Full Screen</button>
+    <button type="button" class="now-fs-close" aria-label="Dismiss">×</button>
+  `;
+  root.appendChild(nowFsToast);
+  const nowFsGoBtn = nowFsToast.querySelector('.now-fs-go') as HTMLButtonElement;
+  const nowFsCloseBtn = nowFsToast.querySelector('.now-fs-close') as HTMLButtonElement;
+  let nowFsToastTimer: number | null = null;
+  const hideNowFsToast = () => {
+    nowFsToast.classList.remove('visible');
+    if (nowFsToastTimer !== null) {
+      window.clearTimeout(nowFsToastTimer);
+      nowFsToastTimer = null;
+    }
+  };
+  const showNowFsToast = () => {
+    if (document.body.classList.contains('tv-fullscreen') || document.body.classList.contains('cast-tv-mode')) {
+      return;
+    }
+    nowFsToast.classList.add('visible');
+    if (nowFsToastTimer !== null) window.clearTimeout(nowFsToastTimer);
+    nowFsToastTimer = window.setTimeout(hideNowFsToast, 7000);
+  };
+  nowFsGoBtn.addEventListener('click', () => {
+    hideNowFsToast();
+    fsBtn.click();
+  });
+  nowFsCloseBtn.addEventListener('click', hideNowFsToast);
+
   let idleTimer: number | null = null;
   const resetIdleTimer = () => {
     document.body.classList.remove('tv-idle');
@@ -116,6 +148,7 @@ export function createUI(
     document.body.classList.toggle('tv-fullscreen', isFs);
     fsBtn.innerHTML = isFs ? `${compressSvg}<span>Exit Fullscreen</span>` : `${expandSvg}<span>Fullscreen</span>`;
     if (isFs) {
+      hideNowFsToast();
       resetIdleTimer();
     } else {
       document.body.classList.remove('tv-idle');
@@ -445,9 +478,11 @@ export function createUI(
   nowBtn.addEventListener('click', async () => {
     if (nowActive) {
       setNowActive(false);
+      hideNowFsToast();
       await actions.onNowToggle(false);
       return;
     }
+    showNowFsToast();
     nowBtn.disabled = true;
     liveStatus.textContent = 'Fetching live Nailsworth weather...';
     try {

@@ -161,7 +161,7 @@ async function init() {
   scene.add(landscape.group);
 
   let activePresetId = initialPreset.id;
-  let currentHour = 16.5; // Winter Dusk at 51.7°N
+  let currentHour = 16.75; // Winter Dusk at 51.7°N
   let currentSeason: Season = 'winter';
   let currentWeather: WeatherState = { ...DEFAULT_WEATHER };
   let savedManualState: { hour: number; season: Season; weather: WeatherState } | null = null;

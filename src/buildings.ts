@@ -648,6 +648,76 @@ export function buildBuildings(
         addGabledDormer(wgSouthMain, lx, 13.9, 3.7, 10.2, 1);
       }
 
+      // Three Coopers / Middlemoor west-facade front doors (corner door + Doors 11 & 12 to the left)
+      {
+        const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
+        const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
+        const lanternGlassMat = new THREE.MeshStandardMaterial({
+          color: 0xffe4ad,
+          emissive: new THREE.Color(0xffbe64),
+          emissiveIntensity: 0.45,
+          roughness: 0.3,
+        });
+
+        for (const [uDoor, isCorner] of [
+          [32.15, true],
+          [26.55, false],
+          [18.10, false],
+        ] as [number, boolean][]) {
+          const lx = uDoor - 14.5;
+          const [dx, dz] = uvToXZ(uDoor, -5.2);
+          const relY = sampleY(dx, dz) - mainBaseY;
+          const doorH = 2.16;
+
+          const doorGroup = new THREE.Group();
+          doorGroup.position.set(lx, relY, -5.12);
+
+          // Cream/stone surround & curved-top lintel
+          const surround = new THREE.Mesh(
+            new THREE.BoxGeometry(1.32, doorH + 0.14, 0.12),
+            doorFrameMat
+          );
+          surround.position.set(0, (doorH + 0.14) * 0.5, 0);
+          surround.castShadow = true;
+          doorGroup.add(surround);
+
+          // Cream painted timber door leaf
+          const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.06, doorH, 0.14), creamDoorMat);
+          leaf.position.set(0, doorH * 0.5, -0.02);
+          doorGroup.add(leaf);
+
+          // Dark letterbox & handle
+          const letterbox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.04), ironMat);
+          letterbox.position.set(0, 1.02, -0.10);
+          doorGroup.add(letterbox);
+
+          const handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14, 0.05), ironMat);
+          handle.position.set(0.36, 1.0, -0.10);
+          doorGroup.add(handle);
+
+          // Black wall lantern above the door
+          const lanternBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+            lanternGlassMat
+          );
+          lanternBody.position.set(0, doorH + 0.34, -0.14);
+          doorGroup.add(lanternBody);
+
+          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
+          lanternCap.position.set(0, doorH + 0.50, -0.14);
+          doorGroup.add(lanternCap);
+
+          if (isCorner) {
+            const stepPad = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.10, 0.65), doorFrameMat);
+            stepPad.position.set(0, 0.05, -0.32);
+            stepPad.receiveShadow = true;
+            doorGroup.add(stepPad);
+          }
+
+          wgSouthMain.add(doorGroup);
+        }
+      }
+
       // 2: Lower 3-Storey Projecting Courtyard Wing beside the big front stone chimney
       const [c2x, c2z] = uvToXZ(-3.92, -9.51);
       const wCourtyard = makeWing(-3.92, -9.51, 9.4, 6.1, angCross, sampleY(c2x, c2z), 8.1, 10.3, 3);

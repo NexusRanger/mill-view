@@ -9,6 +9,8 @@ export interface UIInitialState {
   weather: WeatherState;
 }
 
+export type WindowLightsMode = 'many' | 'some' | 'few';
+
 export interface UIActions {
   onTimeChange: (hour: number) => void;
   onSeasonChange: (season: Season) => void;
@@ -21,7 +23,7 @@ export interface UIActions {
   onToggleAerial: (visible: boolean) => void;
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
-  onToggleTraffic: (visible: boolean) => void;
+  onWindowLightsChange: (mode: WindowLightsMode) => void;
   getCastUrl: () => string;
   onCastActiveChange: (active: boolean, send?: (msg: string) => void) => void;
 }
@@ -351,7 +353,7 @@ export function createUI(
           <button class="toggle-btn" id="tog-labels">POI Labels</button>
           <button class="toggle-btn active" id="tog-trees">Trees (${metadata.counts.trees})</button>
           <button class="toggle-btn active" id="tog-clear">Clear View</button>
-          <button class="toggle-btn active" id="tog-traffic">A46 Traffic</button>
+          <button class="toggle-btn active" id="tog-lights">Lights: Many</button>
           <button class="toggle-btn active" id="tog-aerial">Aerial Imagery</button>
           <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
         </div>
@@ -589,12 +591,19 @@ export function createUI(
     actions.onToggleClearView(clearView);
   });
 
-  let trafficVisible = true;
-  const togTraffic = panel.querySelector('#tog-traffic') as HTMLButtonElement;
-  togTraffic.addEventListener('click', () => {
-    trafficVisible = !trafficVisible;
-    togTraffic.classList.toggle('active', trafficVisible);
-    actions.onToggleTraffic(trafficVisible);
+  const lightsOrder: WindowLightsMode[] = ['many', 'some', 'few'];
+  const lightsLabel: Record<WindowLightsMode, string> = {
+    many: 'Lights: Many',
+    some: 'Lights: Some',
+    few: 'Lights: Few',
+  };
+  let lightsIdx = 0;
+  const togLights = panel.querySelector('#tog-lights') as HTMLButtonElement;
+  togLights.addEventListener('click', () => {
+    lightsIdx = (lightsIdx + 1) % lightsOrder.length;
+    const mode = lightsOrder[lightsIdx];
+    togLights.textContent = lightsLabel[mode];
+    actions.onWindowLightsChange(mode);
   });
 
   const presetBar = document.createElement('nav');

@@ -12,7 +12,7 @@ import { buildLandscape } from './landscape';
 import { buildLighting } from './lighting';
 import { buildTerrain } from './terrain';
 import type { CameraPreset, Metadata, PoiData, Season, SiteData, WeatherState } from './types';
-import { createUI } from './ui';
+import { createUI, type WindowLightsMode } from './ui';
 import { DEFAULT_WEATHER, PRESET_WEATHERS, fetchLiveWeatherAtDunkirk } from './weather';
 
 const PRESETS: CameraPreset[] = [
@@ -196,34 +196,16 @@ async function init() {
     );
   };
 
-  const computeWindowOccupancy = (hour: number, isChristmas: boolean): number => {
-    if (isChristmas) return 0.94;
-    const h = ((hour % 24) + 24) % 24;
-    const knots: [number, number][] = [
-      [0.0, 0.34],
-      [2.0, 0.16],
-      [4.0, 0.12],
-      [5.5, 0.18],
-      [7.0, 0.56],
-      [8.5, 0.48],
-      [11.0, 0.26],
-      [15.0, 0.32],
-      [17.0, 0.72],
-      [19.5, 0.92],
-      [21.0, 0.94],
-      [22.5, 0.74],
-      [24.0, 0.34],
-    ];
-    for (let i = 0; i < knots.length - 1; i++) {
-      const [h0, v0] = knots[i];
-      const [h1, v1] = knots[i + 1];
-      if (h >= h0 && h <= h1) {
-        const t = THREE.MathUtils.clamp((h - h0) / (h1 - h0), 0, 1);
-        const s = t * t * (3 - 2 * t);
-        return v0 + (v1 - v0) * s;
-      }
-    }
-    return 0.5;
+  let windowLightsMode: WindowLightsMode = 'many';
+
+  const computeWindowOccupancy = (
+    lightsMode: WindowLightsMode,
+    isChristmas: boolean
+  ): number => {
+    if (isChristmas && lightsMode === 'many') return 0.94;
+    if (lightsMode === 'many') return 0.9;
+    if (lightsMode === 'some') return 0.52;
+    return 0.2;
   };
 
   landscape.setSeason(currentSeason);
@@ -243,7 +225,7 @@ async function init() {
     const dayEnv = currentWeather.isSunny ? 0.24 : 0.52;
     scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, 0.16, nightFactor);
     buildings.setWindowGlow(windowGlow);
-    buildings.setWindowOccupancy(computeWindowOccupancy(currentHour, christmasMode));
+    buildings.setWindowOccupancy(computeWindowOccupancy(windowLightsMode, christmasMode));
     buildings.setNightFactor(nightFactor);
     terrain.setNightFactor(nightFactor);
     landscape.setAtmosphere(
@@ -555,7 +537,11 @@ async function init() {
         controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
       },
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
-      onToggleTraffic: (visible) => landscape.setTrafficVisible(visible),
+      onWindowLightsChange: (mode) => {
+        windowLightsMode = mode;
+        buildings.setWindowOccupancy(computeWindowOccupancy(windowLightsMode, christmasMode));
+        pushCastState();
+      },
       getCastUrl: () => {
         const u = new URL(window.location.href);
         u.searchParams.set('cast', '1');

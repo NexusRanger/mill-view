@@ -3879,12 +3879,11 @@ export function buildLandscape(
 
       // Occasional Moving Traffic on A46 Main Road (plus 15-min Double-Decker Bus)
       if (trafficGroup.visible && roadTotalLen > 40) {
-        const lampGlow = Math.max(0.25, windowGlow * 2.2);
-        headMat.emissiveIntensity = lampGlow;
+        const beamStrength = THREE.MathUtils.smoothstep(currentNightFactor, 0.72, 0.94);
+        headMat.emissiveIntensity = 0.05 + beamStrength * 2.4;
         tailMat.emissiveIntensity = Math.min(1.6, Math.max(0.3, windowGlow * 1.15));
         busInteriorMat.emissiveIntensity = Math.min(0.36, Math.max(0.0, (windowGlow - 0.30) * 0.28));
 
-        const beamStrength = THREE.MathUtils.smoothstep(windowGlow, 0.12, 0.55);
         headlightPoolMat.opacity = beamStrength * 0.72;
         headlightConeMat.opacity = beamStrength * 0.15;
         const showBeams = beamStrength > 0.01;

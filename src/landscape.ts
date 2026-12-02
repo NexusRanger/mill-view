@@ -1167,9 +1167,15 @@ export function buildLandscape(
   }
   const batches: SpeciesBatch[] = [];
 
+  const TREE_SCALE = 2 / 3;
   (['oak', 'birch', 'willow', 'conifer'] as TreeSpecies[]).forEach((species) => {
-    const list = bySpecies[species];
-    if (list.length === 0) return;
+    const rawList = bySpecies[species];
+    if (rawList.length === 0) return;
+    const list = rawList.map((t) => ({
+      ...t,
+      height: t.height * TREE_SCALE,
+      radius: t.radius * TREE_SCALE,
+    }));
 
     const crownGeom = buildCrownGeometry(species);
     const crownMat = new THREE.MeshStandardMaterial({
@@ -2989,12 +2995,12 @@ export function buildLandscape(
     for (let b = 0; b < bulbs; b++) {
       const frac = b / (bulbs - 1);
       const theta = frac * Math.PI * 2 * 4.8 + tIdx * 1.1;
-      const ly = t.y + t.height * (0.32 + frac * 0.62);
+      const ly = t.y + t.height * TREE_SCALE * (0.32 + frac * 0.62);
       const taper =
         t.species === 'conifer'
           ? 1.0 - frac * 0.78
           : Math.sin((0.15 + frac * 0.8) * Math.PI) * 0.96;
-      const r = t.radius * 1.18 * Math.max(0.24, taper);
+      const r = t.radius * TREE_SCALE * 1.18 * Math.max(0.24, taper);
       dummy.position.set(t.x + Math.cos(theta) * r, ly, t.z + Math.sin(theta) * r);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.setScalar(1);

@@ -344,7 +344,7 @@ export function createUI(
         <div class="ctrl-label-row"><span>Scene Layers</span></div>
         <div class="toggle-grid">
           <button class="toggle-btn" id="tog-labels">POI Labels</button>
-          <button class="toggle-btn active" id="tog-trees">Trees (${metadata.counts.trees})</button>
+          <button class="toggle-btn active" id="tog-trees">Trees</button>
           <button class="toggle-btn active" id="tog-clear">Clear View</button>
           <button class="toggle-btn active" id="tog-lights">Lights: Some</button>
           <button class="toggle-btn ${initialState.fastMode ? '' : 'active'}" id="tog-quality">

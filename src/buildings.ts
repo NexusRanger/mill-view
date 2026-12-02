@@ -269,24 +269,25 @@ export function buildBuildings(
     lx: number,
     ly: number,
     lz: number,
-    groundY = 0.06
+    groundY = 0.14
   ) => {
     const halo = new THREE.Sprite(doorLanternHaloMat);
     halo.position.set(lx, ly, lz);
-    halo.scale.set(1.25, 1.25, 1);
+    halo.scale.set(1.85, 1.85, 1);
     parent.add(halo);
 
-    const light = new THREE.PointLight(0xffb85c, 0, 9.5, 1.8);
-    light.position.set(lx, ly, lz + 0.28);
+    const light = new THREE.PointLight(0xffb44c, 0, 14, 1.5);
+    light.position.set(lx, ly, lz + 0.35);
     parent.add(light);
     doorLanternLights.push(light);
 
     const groundGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.4, 4.4),
+      new THREE.PlaneGeometry(5.6, 5.6),
       doorLanternGroundGlowMat
     );
     groundGlow.rotation.x = -Math.PI / 2;
-    groundGlow.position.set(lx, groundY, lz + 1.15);
+    groundGlow.position.set(lx, groundY, lz + 1.35);
+    groundGlow.renderOrder = 3;
     parent.add(groundGlow);
   };
   const tallWinGlassMat = new THREE.MeshStandardMaterial({
@@ -303,7 +304,13 @@ export function buildBuildings(
     metalness: 0.22,
     envMapIntensity: 1.25,
   });
-  const courtyardGravelTex = (() => {
+  const makeGravelPatchTex = (
+    r: number,
+    g: number,
+    b: number,
+    featherRight: boolean,
+    featherBottom: boolean
+  ) => {
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
@@ -315,12 +322,12 @@ export function buildBuildings(
           const i = (py * 128 + px) * 4;
           const n = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
           const rnd = n - Math.floor(n);
-          const v = (rnd - 0.5) * 26;
-          img.data[i] = Math.max(0, Math.min(255, Math.round(131 + v)));
-          img.data[i + 1] = Math.max(0, Math.min(255, Math.round(124 + v * 0.92)));
-          img.data[i + 2] = Math.max(0, Math.min(255, Math.round(117 + v * 0.85)));
-          const fx = px > 112 ? Math.max(0, (127 - px) / 15) : 1;
-          const fy = py > 112 ? Math.max(0, (127 - py) / 15) : 1;
+          const v = (rnd - 0.5) * 24;
+          img.data[i] = Math.max(0, Math.min(255, Math.round(r + v)));
+          img.data[i + 1] = Math.max(0, Math.min(255, Math.round(g + v * 0.92)));
+          img.data[i + 2] = Math.max(0, Math.min(255, Math.round(b + v * 0.85)));
+          const fx = featherRight && px > 112 ? Math.max(0, (127 - px) / 15) : 1;
+          const fy = featherBottom && py > 112 ? Math.max(0, (127 - py) / 15) : 1;
           const a = fx * fx * (3 - 2 * fx) * (fy * fy * (3 - 2 * fy));
           img.data[i + 3] = Math.round(a * 255);
         }
@@ -330,11 +337,20 @@ export function buildBuildings(
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
-  })();
+  };
   const courtyardGravelMat = new THREE.MeshStandardMaterial({
-    map: courtyardGravelTex,
+    map: makeGravelPatchTex(131, 124, 117, false, true),
     transparent: true,
     roughness: 0.94,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const courtyardDarkGravelMat = new THREE.MeshStandardMaterial({
+    map: makeGravelPatchTex(94, 89, 84, true, true),
+    transparent: true,
+    roughness: 0.95,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -838,19 +854,19 @@ export function buildBuildings(
         archGroup.add(innerDoor);
 
         // Black wall coach lantern right of the arch
-        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.18), ironMat);
-        bracket.position.set(1.05, 2.1, 0.08);
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), ironMat);
+        bracket.position.set(1.05, 2.1, 0.09);
         archGroup.add(bracket);
         const lanternBody = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+          new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6),
           doorLanternGlassMat
         );
-        lanternBody.position.set(1.05, 2.08, 0.16);
+        lanternBody.position.set(1.05, 2.08, 0.18);
         archGroup.add(lanternBody);
-        const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
-        lanternCap.position.set(1.05, 2.24, 0.16);
+        const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat);
+        lanternCap.position.set(1.05, 2.31, 0.18);
         archGroup.add(lanternCap);
-        addDoorLanternGlow(archGroup, 1.05, 2.08, 0.16, 0.06);
+        addDoorLanternGlow(archGroup, 1.05, 2.08, 0.18, 0.14);
 
         wgNorthMain.add(archGroup);
 
@@ -1132,19 +1148,19 @@ export function buildBuildings(
           plaque.position.set(1.02, 1.55, 0.04);
           doorGroup.add(plaque);
 
-          const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.16), ironMat);
-          bracket.position.set(0.86, 2.1, 0.08);
+          const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), ironMat);
+          bracket.position.set(0.86, 2.1, 0.09);
           doorGroup.add(bracket);
           const lanternBody = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+            new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6),
             doorLanternGlassMat
           );
-          lanternBody.position.set(0.86, 2.08, 0.16);
+          lanternBody.position.set(0.86, 2.08, 0.18);
           doorGroup.add(lanternBody);
-          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
-          lanternCap.position.set(0.86, 2.24, 0.16);
+          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat);
+          lanternCap.position.set(0.86, 2.31, 0.18);
           doorGroup.add(lanternCap);
-          addDoorLanternGlow(doorGroup, 0.86, 2.08, 0.16, 0.06);
+          addDoorLanternGlow(doorGroup, 0.86, 2.08, 0.18, 0.14);
 
           wgMiddlemoor.add(doorGroup);
         }
@@ -1282,12 +1298,21 @@ export function buildBuildings(
 
           wgMiddlemoor.add(basinGroup);
 
-          // Edge-feathered courtyard gravel patch covering the aerial bush/car blob outside the Middlemoor door
-          const gravelPatch = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.2), courtyardGravelMat);
-          gravelPatch.rotation.x = -Math.PI / 2;
-          gravelPatch.position.set(5.95, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
-          gravelPatch.receiveShadow = true;
-          wgMiddlemoor.add(gravelPatch);
+          // Narrower light-grey door path to roadway + darker courtyard gravel matching surrounding ground to the right
+          const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 8.2), courtyardGravelMat);
+          doorPathPatch.rotation.x = -Math.PI / 2;
+          doorPathPatch.position.set(2.75, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
+          doorPathPatch.receiveShadow = true;
+          wgMiddlemoor.add(doorPathPatch);
+
+          const rightGravelPatch = new THREE.Mesh(
+            new THREE.PlaneGeometry(6.4, 8.2),
+            courtyardDarkGravelMat
+          );
+          rightGravelPatch.rotation.x = -Math.PI / 2;
+          rightGravelPatch.position.set(7.05, midGroundY + 0.028, midFrontZ - 0.02 + 4.10);
+          rightGravelPatch.receiveShadow = true;
+          wgMiddlemoor.add(rightGravelPatch);
         }
       }
 
@@ -1361,16 +1386,16 @@ export function buildBuildings(
 
           // Black wall lantern above the door
           const lanternBody = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+            new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6),
             doorLanternGlassMat
           );
-          lanternBody.position.set(0, doorH + 0.28, 0.14);
+          lanternBody.position.set(0, doorH + 0.30, 0.16);
           doorGroup.add(lanternBody);
 
-          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
-          lanternCap.position.set(0, doorH + 0.44, 0.14);
+          const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat);
+          lanternCap.position.set(0, doorH + 0.53, 0.16);
           doorGroup.add(lanternCap);
-          addDoorLanternGlow(doorGroup, 0, doorH + 0.28, 0.14, 0.06);
+          addDoorLanternGlow(doorGroup, 0, doorH + 0.30, 0.16, 0.14);
 
           if (isCorner) {
             const stepPad = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.10, 0.65), doorFrameMat);
@@ -1872,41 +1897,52 @@ export function buildBuildings(
   const dayTint = new THREE.Color(0xffffff);
   const stoneNightTint = new THREE.Color(0x8c98ad);
   const brickRoofNightTint = new THREE.Color(0x7e8a9e);
+  let latestWindowGlow = 0.08;
+  let latestNightFactor = 0;
+  const updateLampLighting = () => {
+    const duskFromWindows = THREE.MathUtils.smoothstep(latestWindowGlow, 0.22, 0.85);
+    const duskFromNight = THREE.MathUtils.smoothstep(latestNightFactor, 0.05, 0.45);
+    const lampPower = Math.max(duskFromWindows, duskFromNight);
+    streetLampGlassMat.emissiveIntensity = 0.1 + lampPower * 2.8;
+    streetLampLight.intensity = lampPower * 20.0;
+    streetLampHaloMat.opacity = lampPower * 0.72;
+    streetLampGroundGlowMat.opacity = lampPower * 0.70;
+    doorLanternGlassMat.emissiveIntensity = 0.15 + lampPower * 2.8;
+    doorLanternHaloMat.opacity = lampPower * 0.75;
+    doorLanternGroundGlowMat.opacity = lampPower * 0.72;
+    for (const pl of doorLanternLights) {
+      pl.intensity = lampPower * 16.0;
+    }
+  };
 
   return {
     group,
     setWindowGlow: (intensity: number) => {
       const val = Math.max(0.08, intensity);
+      latestWindowGlow = val;
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
       tallWinGlassMat.emissiveIntensity = intensity <= 0.1 ? 0.04 : Math.min(0.95, intensity * 0.55);
+      updateLampLighting();
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);
     },
     setNightFactor: (nightFactor: number) => {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+      latestNightFactor = nf;
       stoneMat.color.copy(dayTint).lerp(stoneNightTint, nf);
       dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
       redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
       roofMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
       featureWaterMat.color.setHex(0x2a648a).lerp(new THREE.Color(0x163854), nf);
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
+      courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }
-      const lampPower = THREE.MathUtils.smoothstep(nf, 0.28, 0.72);
-      streetLampGlassMat.emissiveIntensity = 0.08 + lampPower * 2.5;
-      streetLampLight.intensity = lampPower * 7.0;
-      streetLampHaloMat.opacity = lampPower * 0.65;
-      streetLampGroundGlowMat.opacity = lampPower * 0.52;
-      doorLanternGlassMat.emissiveIntensity = 0.12 + lampPower * 2.4;
-      doorLanternHaloMat.opacity = lampPower * 0.58;
-      doorLanternGroundGlowMat.opacity = lampPower * 0.46;
-      for (const pl of doorLanternLights) {
-        pl.intensity = lampPower * 3.8;
-      }
+      updateLampLighting();
     },
     setSnowCover: (amount: number) => {
       roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);

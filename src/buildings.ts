@@ -1548,24 +1548,6 @@ export function buildBuildings(
         hipRidge.castShadow = true;
         ext.add(hipRidge);
         group.add(ext);
-
-        // Low Cotswold stone courtyard wall continuing east-northeast beside the 1-storey extension
-        const [wx, wz] = uvToXZ(46.5, 9.6);
-        const wBaseY = sampleY(wx, wz);
-        const lowWall = new THREE.Group();
-        lowWall.position.set(wx, wBaseY, wz);
-        lowWall.rotation.y = -angCross;
-
-        const wallBody = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 0.55), stoneMat);
-        wallBody.position.y = 2.15 - 1.8;
-        wallBody.castShadow = true;
-        wallBody.receiveShadow = true;
-        lowWall.add(wallBody);
-
-        const wallCoping = new THREE.Mesh(new THREE.BoxGeometry(5.72, 0.18, 0.65), stoneMat);
-        wallCoping.position.y = 2.2;
-        lowWall.add(wallCoping);
-        group.add(lowWall);
       }
       continue;
     }

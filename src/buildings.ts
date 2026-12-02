@@ -244,11 +244,12 @@ export function buildBuildings(
     roughness: 0.3,
   });
   const tallWinGlassMat = new THREE.MeshStandardMaterial({
-    color: 0x3b4856,
-    emissive: new THREE.Color(0xffcf82),
+    color: 0x263440,
+    emissive: new THREE.Color(0xffb866),
     emissiveIntensity: 0.08,
-    roughness: 0.18,
-    metalness: 0.25,
+    roughness: 0.14,
+    metalness: 0.05,
+    envMapIntensity: 1.15,
   });
   const streetLampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4ad,
@@ -1035,9 +1036,63 @@ export function buildBuildings(
             poolWaterMat
           );
           poolWater.rotation.x = -Math.PI / 2;
-          poolWater.position.set(0, -0.22, basinDepth * 0.5);
+          poolWater.position.set(0, -1.35, basinDepth * 0.5);
           poolWater.receiveShadow = true;
           basinGroup.add(poolWater);
+
+          // Dark submerged silt bed below the sunken water
+          const siltBedMat = new THREE.MeshStandardMaterial({ color: 0x161b18, roughness: 0.95 });
+          const siltBed = new THREE.Mesh(
+            new THREE.PlaneGeometry(5.65, basinDepth - 0.1),
+            siltBedMat
+          );
+          siltBed.rotation.x = -Math.PI / 2;
+          siltBed.position.set(0, -1.48, basinDepth * 0.5);
+          basinGroup.add(siltBed);
+
+          // Marsh weeds & rushes growing in the sunken water (mostly along edges & corners)
+          const weedGreenMat = new THREE.MeshStandardMaterial({ color: 0x3b4c2d, roughness: 0.88 });
+          const weedRussetMat = new THREE.MeshStandardMaterial({ color: 0x5b4d32, roughness: 0.9 });
+          const weedClusters: [number, number, number][] = [
+            [-2.35, 0.7, 0.75],
+            [-1.85, 1.1, 0.62],
+            [-2.25, 2.2, 0.52],
+            [-2.1, 3.6, 0.68],
+            [-2.3, 4.9, 0.8],
+            [-2.15, 6.2, 0.58],
+            [-1.95, 7.0, 0.85],
+            [-1.05, 7.1, 0.48],
+            [0.2, 6.95, 0.55],
+            [1.45, 7.1, 0.72],
+            [2.3, 6.9, 0.64],
+            [2.25, 5.4, 0.45],
+            [2.35, 4.1, 0.7],
+            [2.15, 2.7, 0.58],
+            [2.3, 1.4, 0.78],
+            [1.75, 0.75, 0.5],
+            [-0.45, 1.45, 0.42],
+            [0.65, 4.4, 0.38],
+          ];
+          weedClusters.forEach(([wx, wz, h], cIdx) => {
+            for (let b = 0; b < 5; b++) {
+              const bladeH = h * (0.65 + ((cIdx * 5 + b) % 5) * 0.12);
+              const bladeGeom = new THREE.ConeGeometry(0.032, bladeH, 5);
+              const blade = new THREE.Mesh(
+                bladeGeom,
+                (cIdx + b) % 3 === 0 ? weedRussetMat : weedGreenMat
+              );
+              const offA = (cIdx * 1.7 + b * 1.25) % (Math.PI * 2);
+              const offR = 0.08 + ((cIdx + b) % 3) * 0.06;
+              blade.position.set(
+                wx + Math.cos(offA) * offR,
+                -1.35 + bladeH * 0.42,
+                wz + Math.sin(offA) * offR
+              );
+              blade.rotation.z = Math.cos(offA) * 0.24;
+              blade.rotation.x = Math.sin(offA) * 0.24;
+              basinGroup.add(blade);
+            }
+          });
 
           // Solid stone basin retaining walls extending into terrain
           const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.85, 2.1, 0.28), stoneMat);
@@ -1679,7 +1734,7 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
-      tallWinGlassMat.emissiveIntensity = Math.max(0.08, intensity * 1.15);
+      tallWinGlassMat.emissiveIntensity = val;
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);

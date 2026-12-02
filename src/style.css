@@ -128,10 +128,13 @@ canvas {
 /* Right Collapsible Control Panel */
 .controls-panel {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: 12px;
+  right: 12px;
   z-index: 20;
-  width: 272px;
+  width: 256px;
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
   border-radius: 14px;
   overflow: hidden;
 }
@@ -140,13 +143,14 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 14px;
+  padding: 9px 13px;
+  flex-shrink: 0;
   cursor: pointer;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .panel-header span {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -164,10 +168,12 @@ canvas {
 }
 
 .panel-body {
-  padding: 12px 14px 14px;
+  padding: 10px 12px 11px;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 9px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .controls-panel.collapsed .panel-body {
@@ -181,7 +187,7 @@ canvas {
 .ctrl-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .ctrl-label-row {
@@ -214,9 +220,9 @@ input[type='range'] {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 500;
-  padding: 5px 4px;
+  padding: 4px 3px;
   border-radius: 7px;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -253,8 +259,8 @@ input[type='range'] {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-muted);
-  font-size: 0.72rem;
-  padding: 6px 8px;
+  font-size: 0.7rem;
+  padding: 5px 6px;
   border-radius: 8px;
   cursor: pointer;
   text-align: center;
@@ -272,14 +278,14 @@ input[type='range'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
-  padding: 8px 12px;
+  padding: 6px 10px;
   border-radius: 9px;
   border: 1px solid rgba(223, 180, 106, 0.42);
   background: rgba(223, 180, 106, 0.14);
   color: var(--text-main);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -418,14 +424,14 @@ input[type='range'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 6px 8px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-main);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;

@@ -1999,7 +1999,6 @@ export function buildLandscape(
       neckGroup.add(knob);
 
       bird.add(neckGroup);
-      addWakeRing(bird, 0.36, 0.78);
       return { group: bird, leftWing, rightWing, neckGroup };
     };
 

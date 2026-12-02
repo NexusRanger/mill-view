@@ -1370,8 +1370,13 @@ export function buildLandscape(
   let lilyPadMesh: THREE.InstancedMesh | null = null;
   let islandMat: THREE.MeshStandardMaterial | null = null;
 
+  type WaterfowlKind = 'goose' | 'duck' | 'swan';
   interface WaterfowlEntry {
+    kind: WaterfowlKind;
     group: THREE.Group;
+    leftWing?: THREE.Object3D;
+    rightWing?: THREE.Object3D;
+    neckGroup?: THREE.Object3D;
     cx: number;
     cz: number;
     rx: number;
@@ -1380,8 +1385,19 @@ export function buildLandscape(
     phase: number;
     dir: 1 | -1;
     baseY: number;
+    x: number;
+    z: number;
+    yaw: number;
+    chaseTargetIdx?: number;
+    chaseTimer?: number;
+    chaseCooldown?: number;
+    fleeTimer?: number;
+    fleeDirX?: number;
+    fleeDirZ?: number;
+    wingFlare?: number;
   }
   const waterfowlList: WaterfowlEntry[] = [];
+  let isValidPondWater: (x: number, z: number) => boolean = () => true;
 
   if (site.pond.polygon.length >= 3) {
     const pondPoly = site.pond.polygon;
@@ -1489,6 +1505,18 @@ export function buildLandscape(
         }
       }
       return inside;
+    };
+
+    isValidPondWater = (x: number, z: number): boolean => {
+      if (isInsideIsland(x, z, 1.18)) return false;
+      const bankClear = 1.4;
+      return (
+        pointInPond(x, z) &&
+        pointInPond(x + bankClear, z) &&
+        pointInPond(x - bankClear, z) &&
+        pointInPond(x, z + bankClear) &&
+        pointInPond(x, z - bankClear)
+      );
     };
 
     const reedMats: THREE.Matrix4[] = [];
@@ -1730,7 +1758,7 @@ export function buildLandscape(
     }
 
     // -----------------------------------------------------------------------
-    // 5c. Swimming Canada Geese (2) & Mallard Ducks (5) on Mill Pond
+    // 5c. Swimming Mute Swans (2), Canada Geese (2) & Mallard Ducks (5) on Mill Pond
     // -----------------------------------------------------------------------
     const wakeMat = new THREE.MeshBasicMaterial({
       color: 0xdcebf2,
@@ -1884,8 +1912,90 @@ export function buildLandscape(
       return bird;
     };
 
+    const buildSwan = (): {
+      group: THREE.Group;
+      leftWing: THREE.Object3D;
+      rightWing: THREE.Object3D;
+      neckGroup: THREE.Object3D;
+    } => {
+      const bird = new THREE.Group();
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fa, roughness: 0.72 });
+      const softWhiteMat = new THREE.MeshStandardMaterial({ color: 0xe8eae6, roughness: 0.76 });
+      const orangeBillMat = new THREE.MeshStandardMaterial({ color: 0xe86c1c, roughness: 0.45 });
+      const blackKnobMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.5 });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.31, 14, 10), whiteMat);
+      body.scale.set(0.96, 0.72, 1.65);
+      body.position.set(0, 0.18, 0);
+      body.castShadow = true;
+      bird.add(body);
+
+      const breast = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), whiteMat);
+      breast.scale.set(0.96, 0.85, 1.05);
+      breast.position.set(0, 0.17, 0.28);
+      bird.add(breast);
+
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 8), softWhiteMat);
+      tail.rotation.x = -1.2;
+      tail.position.set(0, 0.25, -0.56);
+      bird.add(tail);
+
+      const makeWing = (side: -1 | 1): THREE.Group => {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.2, 0.24, 0.14);
+        const wingMain = new THREE.Mesh(new THREE.SphereGeometry(0.22, 11, 8), softWhiteMat);
+        wingMain.scale.set(0.42, 0.68, 1.75);
+        wingMain.position.set(side * 0.04, 0.02, -0.22);
+        wingMain.castShadow = true;
+        pivot.add(wingMain);
+
+        const wingPlume = new THREE.Mesh(new THREE.SphereGeometry(0.15, 9, 7), whiteMat);
+        wingPlume.scale.set(0.45, 0.6, 1.45);
+        wingPlume.position.set(side * 0.05, 0.07, -0.34);
+        pivot.add(wingPlume);
+        bird.add(pivot);
+        return pivot;
+      };
+      const leftWing = makeWing(-1);
+      const rightWing = makeWing(1);
+
+      // Graceful S-curved neck pivoted near the chest for territorial busking tilt
+      const neckGroup = new THREE.Group();
+      neckGroup.position.set(0, 0.2, 0.28);
+      const neckCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.0, 0.0),
+        new THREE.Vector3(0, 0.22, 0.12),
+        new THREE.Vector3(0, 0.48, 0.06),
+        new THREE.Vector3(0, 0.58, 0.16),
+      ]);
+      const neckGeom = new THREE.TubeGeometry(neckCurve, 14, 0.055, 8, false);
+      const neckMesh = new THREE.Mesh(neckGeom, whiteMat);
+      neckMesh.castShadow = true;
+      neckGroup.add(neckMesh);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.088, 10, 8), whiteMat);
+      head.scale.set(0.88, 0.9, 1.18);
+      head.position.set(0, 0.59, 0.21);
+      neckGroup.add(head);
+
+      const bill = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.15, 7), orangeBillMat);
+      bill.rotation.x = Math.PI / 2 + 0.18;
+      bill.scale.set(1.05, 1.0, 0.72);
+      bill.position.set(0, 0.555, 0.34);
+      neckGroup.add(bill);
+
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.032, 7, 6), blackKnobMat);
+      knob.scale.set(0.95, 1.1, 1.25);
+      knob.position.set(0, 0.59, 0.285);
+      neckGroup.add(knob);
+
+      bird.add(neckGroup);
+      addWakeRing(bird, 0.36, 0.78);
+      return { group: bird, leftWing, rightWing, neckGroup };
+    };
+
     const birdSpecs: {
-      isGoose: boolean;
+      kind: WaterfowlKind;
       isDrake?: boolean;
       cx: number;
       cz: number;
@@ -1894,29 +2004,55 @@ export function buildLandscape(
       speed: number;
       phase: number;
       dir: 1 | -1;
+      initialCooldown?: number;
     }[] = [
+      // Pair of Mute Swans between the island (119.5, 113.5) and west bank (~80, 114)
+      { kind: 'swan', cx: 99.5, cz: 114.0, rx: 6.2, rz: 6.8, speed: 0.085, phase: 0.2, dir: 1, initialCooldown: 14 },
+      { kind: 'swan', cx: 100.5, cz: 115.0, rx: 5.2, rz: 5.8, speed: 0.085, phase: -0.22, dir: 1, initialCooldown: 28 },
       // Pair of Canada Geese gliding across open NW pond
-      { isGoose: true, cx: 98.0, cz: 92.0, rx: 8.5, rz: 6.5, speed: 0.11, phase: 0.0, dir: 1 },
-      { isGoose: true, cx: 98.5, cz: 92.5, rx: 7.4, rz: 5.6, speed: 0.11, phase: -0.32, dir: 1 },
+      { kind: 'goose', cx: 98.0, cz: 92.0, rx: 8.5, rz: 6.5, speed: 0.11, phase: 0.0, dir: 1 },
+      { kind: 'goose', cx: 98.5, cz: 92.5, rx: 7.4, rz: 5.6, speed: 0.11, phase: -0.32, dir: 1 },
       // Trio of Mallards near the west/NW island channel
-      { isGoose: false, isDrake: true, cx: 105.0, cz: 102.0, rx: 5.2, rz: 4.8, speed: 0.15, phase: 0.4, dir: -1 },
-      { isGoose: false, isDrake: false, cx: 105.0, cz: 102.0, rx: 4.4, rz: 4.1, speed: 0.15, phase: 0.05, dir: -1 },
-      { isGoose: false, isDrake: false, cx: 104.5, cz: 101.5, rx: 5.8, rz: 5.0, speed: 0.145, phase: -0.30, dir: -1 },
+      { kind: 'duck', isDrake: true, cx: 105.0, cz: 102.0, rx: 5.2, rz: 4.8, speed: 0.15, phase: 0.4, dir: -1 },
+      { kind: 'duck', isDrake: false, cx: 105.0, cz: 102.0, rx: 4.4, rz: 4.1, speed: 0.15, phase: 0.05, dir: -1 },
+      { kind: 'duck', isDrake: false, cx: 104.5, cz: 101.5, rx: 5.8, rz: 5.0, speed: 0.145, phase: -0.30, dir: -1 },
       // Pair of Mallards in the foreground south pond arm
-      { isGoose: false, isDrake: true, cx: 131.0, cz: 134.0, rx: 4.3, rz: 6.2, speed: 0.14, phase: 1.2, dir: 1 },
-      { isGoose: false, isDrake: false, cx: 131.0, cz: 134.0, rx: 3.6, rz: 5.4, speed: 0.14, phase: 0.85, dir: 1 },
+      { kind: 'duck', isDrake: true, cx: 131.0, cz: 134.0, rx: 4.3, rz: 6.2, speed: 0.14, phase: 1.2, dir: 1 },
+      { kind: 'duck', isDrake: false, cx: 131.0, cz: 134.0, rx: 3.6, rz: 5.4, speed: 0.14, phase: 0.85, dir: 1 },
     ];
 
     for (const sp of birdSpecs) {
-      const birdGroup = sp.isGoose ? buildGoose() : buildDuck(Boolean(sp.isDrake));
-      birdGroup.position.set(
-        sp.cx + Math.cos(sp.phase) * sp.rx,
-        waterY + 0.03,
-        sp.cz + Math.sin(sp.phase) * sp.rz
-      );
+      let birdGroup: THREE.Group;
+      let leftWing: THREE.Object3D | undefined;
+      let rightWing: THREE.Object3D | undefined;
+      let neckGroup: THREE.Object3D | undefined;
+      if (sp.kind === 'swan') {
+        const built = buildSwan();
+        birdGroup = built.group;
+        leftWing = built.leftWing;
+        rightWing = built.rightWing;
+        neckGroup = built.neckGroup;
+      } else if (sp.kind === 'goose') {
+        birdGroup = buildGoose();
+      } else {
+        birdGroup = buildDuck(Boolean(sp.isDrake));
+      }
+
+      const initX = sp.cx + Math.cos(sp.phase) * sp.rx;
+      const initZ = sp.cz + Math.sin(sp.phase) * sp.rz;
+      const initVx = -Math.sin(sp.phase) * sp.rx * sp.dir;
+      const initVz = Math.cos(sp.phase) * sp.rz * sp.dir;
+      const initYaw = Math.atan2(initVx, initVz);
+
+      birdGroup.position.set(initX, waterY + 0.03, initZ);
+      birdGroup.rotation.y = initYaw;
       group.add(birdGroup);
       waterfowlList.push({
+        kind: sp.kind,
         group: birdGroup,
+        leftWing,
+        rightWing,
+        neckGroup,
         cx: sp.cx,
         cz: sp.cz,
         rx: sp.rx,
@@ -1925,6 +2061,13 @@ export function buildLandscape(
         phase: sp.phase,
         dir: sp.dir,
         baseY: waterY + 0.03,
+        x: initX,
+        z: initZ,
+        yaw: initYaw,
+        chaseCooldown: sp.initialCooldown ?? 0,
+        chaseTimer: 0,
+        fleeTimer: 0,
+        wingFlare: 0,
       });
     }
   }
@@ -2490,54 +2633,213 @@ export function buildLandscape(
       trafficCars.push({ mesh: car, dir: cfg.dir, speed: cfg.speed, phase: cfg.phase });
     }
 
-    // Occasional Double-Decker Bus (passes roughly once every 15 minutes = 900s)
+    // Occasional Double-Decker Bus (Stagecoach blue/navy/yellow swoosh livery, ~15 min cycle)
     {
       const bus = new THREE.Group();
-      const busRedMat = new THREE.MeshStandardMaterial({
-        color: 0xb42422,
-        roughness: 0.38,
-        metalness: 0.25,
+      const busBlueMat = new THREE.MeshStandardMaterial({
+        color: 0x2654c8,
+        roughness: 0.36,
+        metalness: 0.22,
       });
-      const busCreamMat = new THREE.MeshStandardMaterial({
-        color: 0xebe4d2,
-        roughness: 0.45,
+      const busNavyMat = new THREE.MeshStandardMaterial({
+        color: 0x182b6e,
+        roughness: 0.42,
+        metalness: 0.18,
       });
       const busRoofMat = new THREE.MeshStandardMaterial({
-        color: 0x262a30,
-        roughness: 0.72,
+        color: 0x244ec0,
+        roughness: 0.44,
+        metalness: 0.16,
+      });
+      const busWhiteLineMat = new THREE.MeshStandardMaterial({
+        color: 0xf4f6fa,
+        roughness: 0.45,
+      });
+      const busYellowMat = new THREE.MeshStandardMaterial({
+        color: 0xf7cf14,
+        roughness: 0.36,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+      });
+      const busFrameMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1e24,
+        roughness: 0.55,
       });
 
-      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.45, 3.85, 10.2), busRedMat);
+      // Stagecoach logo decal texture (beachball emblem + white wordmark)
+      const logoCanvas = document.createElement('canvas');
+      logoCanvas.width = 256;
+      logoCanvas.height = 64;
+      const lCtx = logoCanvas.getContext('2d');
+      if (lCtx) {
+        lCtx.clearRect(0, 0, 256, 64);
+        // Circle beachball mark
+        const cx = 30;
+        const cy = 32;
+        const r = 17;
+        lCtx.fillStyle = '#f5f7fb';
+        lCtx.beginPath();
+        lCtx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+        lCtx.fill();
+        const slices: [number, number, string][] = [
+          [-Math.PI * 0.65, Math.PI * 0.05, '#e83e2b'],
+          [Math.PI * 0.05, Math.PI * 0.72, '#1f53c8'],
+          [Math.PI * 0.72, Math.PI * 1.35, '#f5a614'],
+        ];
+        for (const [a0, a1, col] of slices) {
+          lCtx.fillStyle = col;
+          lCtx.beginPath();
+          lCtx.moveTo(cx, cy);
+          lCtx.arc(cx, cy, r, a0, a1);
+          lCtx.closePath();
+          lCtx.fill();
+        }
+        lCtx.fillStyle = '#ffffff';
+        lCtx.font = 'italic bold 31px sans-serif';
+        lCtx.textBaseline = 'middle';
+        lCtx.fillText('Stagecoach', 56, 33);
+      }
+      const stagecoachLogoTex = new THREE.CanvasTexture(logoCanvas);
+      stagecoachLogoTex.colorSpace = THREE.SRGBColorSpace;
+      const stagecoachLogoMat = new THREE.MeshBasicMaterial({
+        map: stagecoachLogoTex,
+        transparent: true,
+        depthWrite: false,
+      });
+
+      // Front LED destination display texture ("Cheltenham 91")
+      const destCanvas = document.createElement('canvas');
+      destCanvas.width = 256;
+      destCanvas.height = 64;
+      const dCtx = destCanvas.getContext('2d');
+      if (dCtx) {
+        dCtx.fillStyle = '#0c0f12';
+        dCtx.fillRect(0, 0, 256, 64);
+        dCtx.fillStyle = '#c8d94a';
+        dCtx.font = 'bold 28px sans-serif';
+        dCtx.textAlign = 'center';
+        dCtx.textBaseline = 'middle';
+        dCtx.fillText('Cheltenham 91', 128, 34);
+      }
+      const destTex = new THREE.CanvasTexture(destCanvas);
+      destTex.colorSpace = THREE.SRGBColorSpace;
+      const destMat = new THREE.MeshBasicMaterial({ map: destTex });
+
+      // Front registration plate texture ("W626 RND")
+      const plateCanvas = document.createElement('canvas');
+      plateCanvas.width = 128;
+      plateCanvas.height = 32;
+      const pCtx = plateCanvas.getContext('2d');
+      if (pCtx) {
+        pCtx.fillStyle = '#f2f3f5';
+        pCtx.fillRect(0, 0, 128, 32);
+        pCtx.fillStyle = '#14171a';
+        pCtx.font = 'bold 20px monospace';
+        pCtx.textAlign = 'center';
+        pCtx.textBaseline = 'middle';
+        pCtx.fillText('W626 RND', 64, 17);
+      }
+      const plateTex = new THREE.CanvasTexture(plateCanvas);
+      plateTex.colorSpace = THREE.SRGBColorSpace;
+      const plateMat = new THREE.MeshBasicMaterial({ map: plateTex });
+
+      // Main royal blue body, deep navy lower skirt & white pinstripe
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.45, 3.85, 10.2), busBlueMat);
       chassis.position.y = 2.38;
       chassis.castShadow = true;
       bus.add(chassis);
 
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.24, 10.22), busCreamMat);
-      stripe.position.y = 2.42;
-      bus.add(stripe);
+      const lowerSkirt = new THREE.Mesh(new THREE.BoxGeometry(2.465, 0.54, 10.22), busNavyMat);
+      lowerSkirt.position.y = 0.72;
+      bus.add(lowerSkirt);
+
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.22, 0.24), busBlueMat);
+      frontBumper.position.set(0, 0.62, 5.04);
+      bus.add(frontBumper);
+
+      const skirtStripe = new THREE.Mesh(new THREE.BoxGeometry(2.47, 0.055, 10.23), busWhiteLineMat);
+      skirtStripe.position.y = 1.01;
+      bus.add(skirtStripe);
 
       const roof = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.16, 10.0), busRoofMat);
       roof.position.y = 4.35;
       bus.add(roof);
 
+      // Front & rear signature Stagecoach yellow swooshes on both sides
+      const frontSwooshShape = new THREE.Shape();
+      frontSwooshShape.moveTo(4.65, 2.22);
+      frontSwooshShape.quadraticCurveTo(3.75, 2.58, 2.75, 2.86);
+      frontSwooshShape.lineTo(3.05, 2.86);
+      frontSwooshShape.quadraticCurveTo(3.92, 2.52, 4.65, 2.04);
+      frontSwooshShape.closePath();
+      const frontSwooshGeom = new THREE.ShapeGeometry(frontSwooshShape, 12);
+      frontSwooshGeom.rotateY(-Math.PI / 2);
+
+      const rearSwooshShape = new THREE.Shape();
+      rearSwooshShape.moveTo(0.25, 1.03);
+      rearSwooshShape.quadraticCurveTo(-2.4, 1.16, -4.35, 1.98);
+      rearSwooshShape.quadraticCurveTo(-4.72, 2.24, -4.92, 2.84);
+      rearSwooshShape.lineTo(-4.74, 2.84);
+      rearSwooshShape.quadraticCurveTo(-4.42, 1.72, -3.15, 1.24);
+      rearSwooshShape.quadraticCurveTo(-1.55, 1.03, 0.25, 1.03);
+      rearSwooshShape.closePath();
+      const rearSwooshGeom = new THREE.ShapeGeometry(rearSwooshShape, 16);
+      rearSwooshGeom.rotateY(-Math.PI / 2);
+
+      const cantrailFrontGeom = new THREE.BoxGeometry(0.02, 0.14, 1.45);
+      const cantrailRearGeom = new THREE.BoxGeometry(0.02, 0.14, 0.85);
+      for (const side of [-1, 1]) {
+        const sx = side * 1.236;
+        const fSw = new THREE.Mesh(frontSwooshGeom, busYellowMat);
+        fSw.position.x = sx;
+        bus.add(fSw);
+
+        const rSw = new THREE.Mesh(rearSwooshGeom, busYellowMat);
+        rSw.position.x = sx;
+        bus.add(rSw);
+
+        const cFront = new THREE.Mesh(cantrailFrontGeom, busYellowMat);
+        cFront.position.set(sx, 4.22, 2.55);
+        bus.add(cFront);
+
+        const cRear = new THREE.Mesh(cantrailRearGeom, busYellowMat);
+        cRear.position.set(sx, 4.22, -4.45);
+        bus.add(cRear);
+
+        const sideLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.36), stagecoachLogoMat);
+        sideLogo.position.set(side * 1.242, 1.32, 0.95);
+        sideLogo.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+        bus.add(sideLogo);
+      }
+
+      // Dark window frame bands behind separate panes for crisp rubber gaskets
+      const upperFrameBand = new THREE.Mesh(new THREE.BoxGeometry(2.465, 0.9, 9.05), busFrameMat);
+      upperFrameBand.position.set(0, 3.32, 0.0);
+      bus.add(upperFrameBand);
+
+      const lowerFrameBand = new THREE.Mesh(new THREE.BoxGeometry(2.465, 0.88, 7.65), busFrameMat);
+      lowerFrameBand.position.set(0, 1.66, -0.7);
+      bus.add(lowerFrameBand);
+
       // Separate passenger window panes (with body pillars between) & front windscreens
-      const upperPaneGeom = new THREE.BoxGeometry(2.48, 0.78, 1.12);
+      const upperPaneGeom = new THREE.BoxGeometry(2.485, 0.78, 1.12);
       for (const pz of [-3.75, -2.25, -0.75, 0.75, 2.25, 3.75]) {
         const pane = new THREE.Mesh(upperPaneGeom, busInteriorMat);
         pane.position.set(0, 3.32, pz);
         bus.add(pane);
       }
 
-      const lowerPaneGeom = new THREE.BoxGeometry(2.48, 0.76, 1.12);
+      const lowerPaneGeom = new THREE.BoxGeometry(2.485, 0.76, 1.12);
       for (const pz of [-3.75, -2.25, -0.75, 0.75, 2.25]) {
         const pane = new THREE.Mesh(lowerPaneGeom, busInteriorMat);
         pane.position.set(0, 1.66, pz);
         bus.add(pane);
       }
-      const cabSideGlass = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.84, 0.92), busInteriorMat);
+      const cabSideGlass = new THREE.Mesh(new THREE.BoxGeometry(2.485, 0.84, 0.92), busInteriorMat);
       cabSideGlass.position.set(0, 1.68, 3.95);
       bus.add(cabSideGlass);
 
+      // Front windscreens, destination box, nose Stagecoach badge & plate
       const frontPaneGeom = new THREE.BoxGeometry(0.96, 0.82, 0.08);
       for (const fx of [-0.56, 0.56]) {
         const fLower = new THREE.Mesh(frontPaneGeom, busInteriorMat);
@@ -2547,6 +2849,21 @@ export function buildLandscape(
         fUpper.position.set(fx, 3.32, 5.08);
         bus.add(fUpper);
       }
+
+      const destBox = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.44, 0.08), busFrameMat);
+      destBox.position.set(0, 2.48, 5.08);
+      bus.add(destBox);
+      const destScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.88, 0.34), destMat);
+      destScreen.position.set(0, 2.48, 5.125);
+      bus.add(destScreen);
+
+      const frontLogo = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.25), stagecoachLogoMat);
+      frontLogo.position.set(0, 0.92, 5.115);
+      bus.add(frontLogo);
+
+      const frontPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.13), plateMat);
+      frontPlate.position.set(0, 0.57, 5.165);
+      bus.add(frontPlate);
 
       const busWheelGeom = new THREE.CylinderGeometry(0.46, 0.46, 0.30, 12);
       busWheelGeom.rotateZ(Math.PI / 2);
@@ -2558,9 +2875,11 @@ export function buildLandscape(
         }
       }
 
+      const roundHlGeom = new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12);
+      roundHlGeom.rotateX(Math.PI / 2);
       for (const lx of [-0.82, 0.82]) {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headMat);
-        hl.position.set(lx, 0.78, 5.11);
+        const hl = new THREE.Mesh(roundHlGeom, headMat);
+        hl.position.set(lx, 0.82, 5.11);
         bus.add(hl);
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), tailMat);
         tl.position.set(lx, 0.86, -5.11);
@@ -3012,16 +3331,196 @@ export function buildLandscape(
       snowVisual += (snowTarget - snowVisual) * Math.min(1, dt * 1.4);
       snowDustUniform.value = snowVisual;
 
+      const stepDt = Math.min(dt, 0.1);
       for (let w = 0; w < waterfowlList.length; w++) {
         const wf = waterfowlList[w];
         const ang = elapsed * wf.speed * wf.dir + wf.phase;
-        const bx = wf.cx + Math.cos(ang) * wf.rx;
-        const bz = wf.cz + Math.sin(ang) * wf.rz;
-        const vx = -Math.sin(ang) * wf.rx * wf.dir;
-        const vz = Math.cos(ang) * wf.rz * wf.dir;
-        wf.group.position.set(bx, wf.baseY + Math.sin(elapsed * 2.5 + wf.phase) * 0.018, bz);
-        wf.group.rotation.y = Math.atan2(vx, vz);
-        wf.group.rotation.x = Math.sin(elapsed * 2.1 + wf.phase) * 0.04;
+        const patrolX = wf.cx + Math.cos(ang) * wf.rx;
+        const patrolZ = wf.cz + Math.sin(ang) * wf.rz;
+        let vx = -Math.sin(ang) * wf.rx * wf.dir;
+        let vz = Math.cos(ang) * wf.rz * wf.dir;
+
+        if (wf.kind === 'swan') {
+          let chasing = false;
+          if (wf.chaseTimer !== undefined && wf.chaseTimer > 0 && wf.chaseTargetIdx !== undefined) {
+            const target = waterfowlList[wf.chaseTargetIdx];
+            const tdx = target.x - wf.x;
+            const tdz = target.z - wf.z;
+            const tDist = Math.hypot(tdx, tdz);
+            wf.chaseTimer -= stepDt;
+            if (wf.chaseTimer > 0 && tDist > 0.6 && tDist <= 16.0) {
+              chasing = true;
+              const inv = 1 / tDist;
+              const speed = 2.5;
+              vx = tdx * inv * speed;
+              vz = tdz * inv * speed;
+              const nx = wf.x + vx * stepDt;
+              const nz = wf.z + vz * stepDt;
+              if (isValidPondWater(nx, nz)) {
+                wf.x = nx;
+                wf.z = nz;
+              } else {
+                const cdx = 100.0 - wf.x;
+                const cdz = 112.0 - wf.z;
+                const cLen = Math.hypot(cdx, cdz) || 1;
+                wf.x += (cdx / cLen) * 0.9 * stepDt;
+                wf.z += (cdz / cLen) * 0.9 * stepDt;
+              }
+            } else {
+              wf.chaseTimer = 0;
+              wf.chaseTargetIdx = undefined;
+              wf.chaseCooldown = 22 + ((w * 7 + elapsed * 3) % 14);
+            }
+          } else {
+            wf.chaseCooldown = (wf.chaseCooldown ?? 0) - stepDt;
+            if (wf.chaseCooldown <= 0) {
+              let bestIdx = -1;
+              let bestDist = 18.0;
+              for (let j = 0; j < waterfowlList.length; j++) {
+                const cand = waterfowlList[j];
+                if (cand.kind !== 'duck') continue;
+                const d = Math.hypot(cand.x - wf.x, cand.z - wf.z);
+                if (d < bestDist) {
+                  bestDist = d;
+                  bestIdx = j;
+                }
+              }
+              if (bestIdx >= 0) {
+                wf.chaseTargetIdx = bestIdx;
+                wf.chaseTimer = 5.5;
+                chasing = true;
+              } else {
+                wf.chaseCooldown = 6.0;
+              }
+            }
+          }
+
+          if (!chasing) {
+            const pdx = patrolX - wf.x;
+            const pdz = patrolZ - wf.z;
+            const pDist = Math.hypot(pdx, pdz);
+            if (pDist > 0.25) {
+              const spd = Math.min(0.85, pDist * 1.4);
+              vx = (pdx / pDist) * spd;
+              vz = (pdz / pDist) * spd;
+              const nx = wf.x + vx * stepDt;
+              const nz = wf.z + vz * stepDt;
+              if (isValidPondWater(nx, nz)) {
+                wf.x = nx;
+                wf.z = nz;
+              } else {
+                wf.x = patrolX;
+                wf.z = patrolZ;
+              }
+            } else {
+              wf.x = patrolX;
+              wf.z = patrolZ;
+            }
+          }
+
+          const flareTarget = chasing ? 1.0 : 0.0;
+          wf.wingFlare = (wf.wingFlare ?? 0) + (flareTarget - (wf.wingFlare ?? 0)) * Math.min(1, stepDt * 4.5);
+          if (wf.leftWing && wf.rightWing) {
+            wf.leftWing.rotation.z = -wf.wingFlare * 0.55;
+            wf.leftWing.rotation.x = wf.wingFlare * 0.28;
+            wf.rightWing.rotation.z = wf.wingFlare * 0.55;
+            wf.rightWing.rotation.x = wf.wingFlare * 0.28;
+          }
+          if (wf.neckGroup) {
+            wf.neckGroup.rotation.x = wf.wingFlare * 0.22;
+          }
+        } else if (wf.kind === 'duck') {
+          for (let j = 0; j < waterfowlList.length; j++) {
+            const sw = waterfowlList[j];
+            if (sw.kind !== 'swan' || (sw.chaseTimer ?? 0) <= 0) continue;
+            const ddx = wf.x - sw.x;
+            const ddz = wf.z - sw.z;
+            const sDist = Math.hypot(ddx, ddz);
+            const triggerDist = sw.chaseTargetIdx === w ? 13.5 : 10.5;
+            if (sDist < triggerDist && sDist > 0.05) {
+              wf.fleeTimer = 3.5;
+              wf.fleeDirX = ddx / sDist;
+              wf.fleeDirZ = ddz / sDist;
+              break;
+            }
+          }
+
+          if ((wf.fleeTimer ?? 0) > 0) {
+            wf.fleeTimer = (wf.fleeTimer ?? 0) - stepDt;
+            const fleeSpeed = 3.2;
+            const fdx = wf.fleeDirX ?? 0;
+            const fdz = wf.fleeDirZ ?? 1;
+            let stepVx = fdx * fleeSpeed;
+            let stepVz = fdz * fleeSpeed;
+            const nx = wf.x + stepVx * stepDt;
+            const nz = wf.z + stepVz * stepDt;
+            if (isValidPondWater(nx, nz)) {
+              wf.x = nx;
+              wf.z = nz;
+            } else {
+              // Deflect tangentially or back toward open pond center (108, 108)
+              const t1x = -fdz;
+              const t1z = fdx;
+              const p1x = wf.x + t1x * fleeSpeed * stepDt;
+              const p1z = wf.z + t1z * fleeSpeed * stepDt;
+              const p2x = wf.x - t1x * fleeSpeed * stepDt;
+              const p2z = wf.z - t1z * fleeSpeed * stepDt;
+              if (isValidPondWater(p1x, p1z)) {
+                wf.x = p1x;
+                wf.z = p1z;
+                stepVx = t1x * fleeSpeed;
+                stepVz = t1z * fleeSpeed;
+              } else if (isValidPondWater(p2x, p2z)) {
+                wf.x = p2x;
+                wf.z = p2z;
+                stepVx = -t1x * fleeSpeed;
+                stepVz = -t1z * fleeSpeed;
+              } else {
+                const cdx = 108.0 - wf.x;
+                const cdz = 108.0 - wf.z;
+                const cLen = Math.hypot(cdx, cdz) || 1;
+                stepVx = (cdx / cLen) * fleeSpeed;
+                stepVz = (cdz / cLen) * fleeSpeed;
+                wf.fleeDirX = cdx / cLen;
+                wf.fleeDirZ = cdz / cLen;
+                wf.x += stepVx * stepDt;
+                wf.z += stepVz * stepDt;
+              }
+            }
+            vx = stepVx;
+            vz = stepVz;
+          } else {
+            const pdx = patrolX - wf.x;
+            const pdz = patrolZ - wf.z;
+            const pDist = Math.hypot(pdx, pdz);
+            if (pDist > 0.25) {
+              const spd = Math.min(1.1, pDist * 1.5);
+              vx = (pdx / pDist) * spd;
+              vz = (pdz / pDist) * spd;
+              wf.x += vx * stepDt;
+              wf.z += vz * stepDt;
+            } else {
+              wf.x = patrolX;
+              wf.z = patrolZ;
+            }
+          }
+        } else {
+          wf.x = patrolX;
+          wf.z = patrolZ;
+        }
+
+        const targetYaw = Math.atan2(vx, vz);
+        let dYaw = targetYaw - wf.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        wf.yaw += dYaw * Math.min(1, stepDt * 6.0);
+
+        const isActive = (wf.chaseTimer ?? 0) > 0 || (wf.fleeTimer ?? 0) > 0;
+        const bobFreq = isActive ? 7.5 : 2.5;
+        const bobAmp = isActive ? 0.032 : 0.018;
+        wf.group.position.set(wf.x, wf.baseY + Math.sin(elapsed * bobFreq + wf.phase) * bobAmp, wf.z);
+        wf.group.rotation.y = wf.yaw;
+        wf.group.rotation.x = Math.sin(elapsed * (isActive ? 6.5 : 2.1) + wf.phase) * (isActive ? 0.08 : 0.04);
       }
 
       if (christmasLightsGroup.visible) {

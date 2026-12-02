@@ -1937,41 +1937,21 @@ export function buildBuildings(
   const dayTint = new THREE.Color(0xffffff);
   const stoneNightTint = new THREE.Color(0x8c98ad);
   const brickRoofNightTint = new THREE.Color(0x7e8a9e);
-  let latestWindowGlow = 0.08;
-  let latestNightFactor = 0;
-  const updateLampLighting = () => {
-    const duskFromWindows = THREE.MathUtils.smoothstep(latestWindowGlow, 0.22, 0.85);
-    const duskFromNight = THREE.MathUtils.smoothstep(latestNightFactor, 0.05, 0.45);
-    const lampPower = Math.max(duskFromWindows, duskFromNight);
-    streetLampGlassMat.emissiveIntensity = 0.1 + lampPower * 2.8;
-    streetLampLight.intensity = lampPower * 20.0;
-    streetLampHaloMat.opacity = lampPower * 0.72;
-    streetLampGroundGlowMat.opacity = lampPower * 0.70;
-    doorLanternGlassMat.emissiveIntensity = 0.15 + lampPower * 2.8;
-    doorLanternHaloMat.opacity = lampPower * 0.75;
-    doorLanternGroundGlowMat.opacity = lampPower * 0.72;
-    for (const pl of doorLanternLights) {
-      pl.intensity = lampPower * 16.0;
-    }
-  };
 
   return {
     group,
     setWindowGlow: (intensity: number) => {
       const val = Math.max(0.08, intensity);
-      latestWindowGlow = val;
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
       tallWinGlassMat.emissiveIntensity = intensity <= 0.1 ? 0.04 : Math.min(0.95, intensity * 0.55);
-      updateLampLighting();
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);
     },
     setNightFactor: (nightFactor: number) => {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
-      latestNightFactor = nf;
       stoneMat.color.copy(dayTint).lerp(stoneNightTint, nf);
       dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
       redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
@@ -1982,7 +1962,17 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }
-      updateLampLighting();
+      const lampPower = THREE.MathUtils.smoothstep(nf, 0.02, 0.28);
+      streetLampGlassMat.emissiveIntensity = lampPower * 2.8;
+      streetLampLight.intensity = lampPower * 20.0;
+      streetLampHaloMat.opacity = lampPower * 0.72;
+      streetLampGroundGlowMat.opacity = lampPower * 0.7;
+      doorLanternGlassMat.emissiveIntensity = lampPower * 2.8;
+      doorLanternHaloMat.opacity = lampPower * 0.75;
+      doorLanternGroundGlowMat.opacity = lampPower * 0.72;
+      for (const pl of doorLanternLights) {
+        pl.intensity = lampPower * 16.0;
+      }
     },
     setSnowCover: (amount: number) => {
       roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);

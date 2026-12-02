@@ -4,6 +4,7 @@ import {
   createMillFacadeTextures,
   createRedBrickTexture,
   createSlateRoofTexture,
+  createSoftGlowTexture,
   type FacadeStyle,
 } from './textures';
 import type { BuildingData, SiteData, WingData } from './types';
@@ -234,6 +235,38 @@ export function buildBuildings(
     roughness: 0.5,
     metalness: 0.78,
   });
+
+  const softGlowTex = createSoftGlowTexture();
+  const doorLanternGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4ad,
+    emissive: new THREE.Color(0xffbe64),
+    emissiveIntensity: 0.12,
+    roughness: 0.3,
+  });
+  const streetLampGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xffe4ad,
+    emissive: new THREE.Color(0xffc66d),
+    emissiveIntensity: 0.08,
+    roughness: 0.25,
+    toneMapped: false,
+  });
+  const streetLampHaloMat = new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0xffc86e,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const streetLampGroundGlowMat = new THREE.MeshBasicMaterial({
+    map: softGlowTex,
+    color: 0xffba58,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const streetLampLight = new THREE.PointLight(0xffbe66, 0, 18, 1.7);
 
   interface FacadeEntry {
     mat: THREE.MeshStandardMaterial;
@@ -650,19 +683,208 @@ export function buildBuildings(
         return { cx, cz, length, width, angle, baseY, eaveH, ridgeH, storeys };
       };
 
-      // 0: North-Central Main Range (continuous unbroken 5-storey Cotswold stone ridge)
-      const wNorthMain = makeWing(-21.5, 0.2, 31.0, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
+      // 0: North-Central Main Range (Playnes Mill — 4 above-ground levels of windows)
+      const wNorthMain = makeWing(-21.5, 0.2, 31.0, 10.2, angLong, mainBaseY, 13.9, 17.6, 4);
       dunkirkMainWings.push(wNorthMain);
       const wgNorthMain = addWing(bldg, wNorthMain, true, {
         skipDormers: true,
         skipChimneys: true,
         facadeBaseY: -0.45,
+        frontSkipWindows: [[0, 4]],
       });
       addRooflightStrip(wgNorthMain, -13.6, -1.0, 13.9, 3.7, 10.2, 1, true);
       addRooflightStrip(wgNorthMain, 1.0, 13.8, 13.9, 3.7, 10.2, 1, true);
       addRooflightStrip(wgNorthMain, -13.6, 13.8, 13.9, 3.7, 10.2, -1, false);
       addFirewallGable(wgNorthMain, 0.0, 13.9, 3.7, 10.2);
       addFirewallGable(wgNorthMain, 15.1, 13.9, 3.7, 10.2);
+
+      // Playnes Mill arched front entrance (bay 4) & sunken tailrace water feature in front
+      {
+        const playnesBays = Math.round(wNorthMain.length / 2.85);
+        const playnesBayW = wNorthMain.length / playnesBays;
+        const lx = -wNorthMain.length * 0.5 + (4 + 0.5) * playnesBayW;
+        const uArch = -21.5 + lx;
+        const [ax, az] = uvToXZ(uArch, -5.2);
+        const relY = sampleY(ax, az) - mainBaseY;
+
+        const archGroup = new THREE.Group();
+        archGroup.position.set(lx, relY, 5.12);
+
+        const jambGeom = new THREE.BoxGeometry(0.24, 1.75, 0.22);
+        for (const sx of [-0.78, 0.78]) {
+          const jamb = new THREE.Mesh(jambGeom, stoneMat);
+          jamb.position.set(sx, 0.875, 0.02);
+          jamb.castShadow = true;
+          archGroup.add(jamb);
+        }
+
+        const archRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.78, 0.14, 8, 18, Math.PI),
+          stoneMat
+        );
+        archRing.position.set(0, 1.75, 0.02);
+        archRing.castShadow = true;
+        archGroup.add(archRing);
+
+        const alcoveMat = new THREE.MeshStandardMaterial({ color: 0x262522, roughness: 0.9 });
+        const alcoveLower = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.75, 0.08), alcoveMat);
+        alcoveLower.position.set(0, 0.875, 0.03);
+        archGroup.add(alcoveLower);
+
+        const alcoveTop = new THREE.Mesh(new THREE.CircleGeometry(0.68, 16, 0, Math.PI), alcoveMat);
+        alcoveTop.position.set(0, 1.75, 0.075);
+        archGroup.add(alcoveTop);
+
+        const innerDoorMat = new THREE.MeshStandardMaterial({ color: 0xe2ddd0, roughness: 0.65 });
+        const innerDoor = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.05, 0.06), innerDoorMat);
+        innerDoor.position.set(0, 1.025, 0.05);
+        archGroup.add(innerDoor);
+
+        // Black wall coach lantern right of the arch
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.18), ironMat);
+        bracket.position.set(1.05, 2.1, 0.08);
+        archGroup.add(bracket);
+        const lanternBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
+          doorLanternGlassMat
+        );
+        lanternBody.position.set(1.05, 2.08, 0.16);
+        archGroup.add(lanternBody);
+        const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
+        lanternCap.position.set(1.05, 2.24, 0.16);
+        archGroup.add(lanternCap);
+
+        wgNorthMain.add(archGroup);
+
+        // Sunken Tailrace Water Feature & Mill-Wheel Culvert Arch in front of Playnes Mill
+        const [tx, tz] = uvToXZ(-27.5, -10.8);
+        const tBaseY = sampleY(tx, tz);
+        const tailraceGroup = new THREE.Group();
+        tailraceGroup.position.set(tx, tBaseY, tz);
+        tailraceGroup.rotation.y = -angLong;
+
+        const retWall = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.5, 0.55), stoneMat);
+        retWall.position.set(0, -0.25, -3.2);
+        retWall.castShadow = true;
+        retWall.receiveShadow = true;
+        tailraceGroup.add(retWall);
+
+        const culvertHoleMat = new THREE.MeshStandardMaterial({ color: 0x111315, roughness: 0.95 });
+        const culvertOpening = new THREE.Mesh(
+          new THREE.CircleGeometry(0.68, 16, 0, Math.PI),
+          culvertHoleMat
+        );
+        culvertOpening.position.set(3.2, -0.25, -2.91);
+        tailraceGroup.add(culvertOpening);
+        const culvertLower = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.35), culvertHoleMat);
+        culvertLower.position.set(3.2, -0.42, -2.91);
+        tailraceGroup.add(culvertLower);
+        const culvertRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.68, 0.11, 7, 16, Math.PI),
+          stoneMat
+        );
+        culvertRing.position.set(3.2, -0.25, -2.92);
+        tailraceGroup.add(culvertRing);
+
+        const tailWaterMat = new THREE.MeshStandardMaterial({
+          color: 0x263b34,
+          roughness: 0.14,
+          metalness: 0.35,
+        });
+        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 6.2), tailWaterMat);
+        tailWater.rotation.x = -Math.PI / 2;
+        tailWater.position.set(0, -0.22, 0.05);
+        tailWater.receiveShadow = true;
+        tailraceGroup.add(tailWater);
+
+        const frothMat = new THREE.MeshBasicMaterial({
+          color: 0xdcebf0,
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        });
+        const froth = new THREE.Mesh(new THREE.CircleGeometry(0.75, 14), frothMat);
+        froth.rotation.x = -Math.PI / 2;
+        froth.scale.set(1.2, 1.5, 1);
+        froth.position.set(3.2, -0.2, -2.35);
+        tailraceGroup.add(froth);
+
+        // Black iron railings along the terrace retaining wall & approach edge
+        const addRailingRun = (zPos: number, baseY: number) => {
+          const topBar = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.04, 0.04), ironMat);
+          topBar.position.set(0, baseY + 0.95, zPos);
+          tailraceGroup.add(topBar);
+          const midBar = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.03, 0.03), ironMat);
+          midBar.position.set(0, baseY + 0.55, zPos);
+          tailraceGroup.add(midBar);
+          const postGeom = new THREE.BoxGeometry(0.045, 0.98, 0.045);
+          for (let px = -7.6; px <= 7.7; px += 1.9) {
+            const post = new THREE.Mesh(postGeom, ironMat);
+            post.position.set(px, baseY + 0.49, zPos);
+            tailraceGroup.add(post);
+          }
+        };
+        addRailingRun(-3.2, 0.5);
+        addRailingRun(3.1, 0.0);
+
+        group.add(tailraceGroup);
+      }
+
+      // Heritage black cast-iron street lamp post by the bridge / approach road (lights up at night)
+      {
+        const [slx, slz] = uvToXZ(-42.5, -15.5);
+        const sly = sampleY(slx, slz);
+        const lampGroup = new THREE.Group();
+        lampGroup.position.set(slx, sly, slz);
+
+        const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 8), ironMat);
+        basePlinth.position.y = 0.225;
+        basePlinth.castShadow = true;
+        lampGroup.add(basePlinth);
+
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 3.1, 8), ironMat);
+        post.position.y = 0.45 + 1.55;
+        post.castShadow = true;
+        lampGroup.add(post);
+
+        const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.045), ironMat);
+        crossbar.position.y = 2.95;
+        lampGroup.add(crossbar);
+
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.08, 0.1, 6), ironMat);
+        collar.position.y = 3.34;
+        lampGroup.add(collar);
+
+        const lanternCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.11, 0.38, 6),
+          streetLampGlassMat
+        );
+        lanternCore.position.y = 3.55;
+        lampGroup.add(lanternCore);
+
+        const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 6), ironMat);
+        lanternRoof.position.y = 3.82;
+        lampGroup.add(lanternRoof);
+
+        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), ironMat);
+        finial.position.y = 3.96;
+        lampGroup.add(finial);
+
+        group.add(lampGroup);
+
+        streetLampLight.position.set(slx, sly + 3.55, slz);
+        group.add(streetLampLight);
+
+        const haloSprite = new THREE.Sprite(streetLampHaloMat);
+        haloSprite.position.set(slx, sly + 3.58, slz);
+        haloSprite.scale.set(2.2, 2.2, 1);
+        group.add(haloSprite);
+
+        const groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), streetLampGroundGlowMat);
+        groundGlow.rotation.x = -Math.PI / 2;
+        groundGlow.position.set(slx, sly + 0.08, slz);
+        group.add(groundGlow);
+      }
 
       // 1: South-Central Main Range (same ridgeH/mainBaseY so NO dip around front stone chimney, clean roof above Middlemoor!)
       const wSouthMain = makeWing(14.5, 0.2, 42.2, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
@@ -685,12 +907,6 @@ export function buildBuildings(
       {
         const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
         const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
-        const lanternGlassMat = new THREE.MeshStandardMaterial({
-          color: 0xffe4ad,
-          emissive: new THREE.Color(0xffbe64),
-          emissiveIntensity: 0.45,
-          roughness: 0.3,
-        });
 
         const baysLong = Math.round(wSouthMain.length / 2.85);
         const bayWidth = wSouthMain.length / baysLong;
@@ -741,7 +957,7 @@ export function buildBuildings(
           // Black wall lantern above the door
           const lanternBody = new THREE.Mesh(
             new THREE.CylinderGeometry(0.11, 0.08, 0.24, 6),
-            lanternGlassMat
+            doorLanternGlassMat
           );
           lanternBody.position.set(0, doorH + 0.28, 0.14);
           doorGroup.add(lanternBody);
@@ -767,8 +983,8 @@ export function buildBuildings(
       dunkirkMainWings.push(wCourtyard);
       addWing(bldg, wCourtyard, false, { skipDormers: true, skipChimneys: true });
 
-      // 3: NW Cotswold Stone Cross-Gable Wing
-      const wNwStone = makeWing(-41.35, -1.35, 15.6, 10.35, angCross, mainBaseY, 13.9, 17.5, 5);
+      // 3: NW Cotswold Stone Cross-Gable Wing (Playnes Mill 4 storeys)
+      const wNwStone = makeWing(-41.35, -1.35, 15.6, 10.35, angCross, mainBaseY, 13.9, 17.5, 4);
       dunkirkMainWings.push(wNwStone);
       const wgNwStone = addWing(bldg, wNwStone, true, {
         skipDormers: true,
@@ -1271,6 +1487,12 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }
+      const lampPower = THREE.MathUtils.smoothstep(nf, 0.28, 0.72);
+      streetLampGlassMat.emissiveIntensity = 0.08 + lampPower * 2.5;
+      streetLampLight.intensity = lampPower * 7.0;
+      streetLampHaloMat.opacity = lampPower * 0.65;
+      streetLampGroundGlowMat.opacity = lampPower * 0.52;
+      doorLanternGlassMat.emissiveIntensity = 0.12 + lampPower * 1.8;
     },
     setSnowCover: (amount: number) => {
       roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);

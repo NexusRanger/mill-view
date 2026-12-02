@@ -184,13 +184,19 @@ const facadeCache = new Map<string, FacadeTextureSet>();
 export function createMillFacadeTextures(
   storeys: number,
   bays: number,
-  style: FacadeStyle
+  style: FacadeStyle,
+  skipWindows?: [number, number][]
 ): FacadeTextureSet {
   const safeStoreys = Math.max(1, Math.min(6, storeys));
   const safeBays = Math.max(1, Math.min(18, bays));
-  const key = `${style}:${safeStoreys}:${safeBays}`;
+  const skipKey =
+    skipWindows && skipWindows.length > 0
+      ? ':' + skipWindows.map(([s, b]) => `${s}-${b}`).join(',')
+      : '';
+  const key = `${style}:${safeStoreys}:${safeBays}${skipKey}`;
   const cached = facadeCache.get(key);
   if (cached) return cached;
+  const skipSet = skipWindows ? new Set(skipWindows.map(([s, b]) => `${s}:${b}`)) : null;
 
   const isBrick = style === 'mill_brick' || style === 'brick_cottage';
   const isMill = style === 'mill' || style === 'mill_brick';
@@ -283,6 +289,7 @@ export function createMillFacadeTextures(
     const winH = floorH * (isMill ? (isTop ? 0.52 : 0.60) : 0.52);
 
     for (let b = 0; b < safeBays; b++) {
+      if (skipSet?.has(`${s}:${b}`)) continue;
       const cx = (b + 0.5) * bayW;
       const wx = cx - winW * 0.5;
       const wy = floorTop + floorH * (isMill ? 0.22 : 0.26);

@@ -245,9 +245,10 @@ export function buildBuildings(
   const getFacadeMat = (
     storeys: number,
     bays: number,
-    style: FacadeStyle
+    style: FacadeStyle,
+    skipWindows?: [number, number][]
   ): THREE.MeshStandardMaterial => {
-    const tex = createMillFacadeTextures(storeys, bays, style);
+    const tex = createMillFacadeTextures(storeys, bays, style, skipWindows);
     const existing = facadeEntries.find((e) => e.mat.map === tex.map);
     if (existing) return existing.mat;
 
@@ -454,6 +455,7 @@ export function buildBuildings(
       hipRidgeHalfLen?: number;
       skipChimneys?: boolean;
       skipCornice?: boolean;
+      frontSkipWindows?: [number, number][];
     }
   ): THREE.Group => {
     const wg = new THREE.Group();
@@ -477,12 +479,15 @@ export function buildBuildings(
     const baysShort = Math.max(1, Math.round(wing.width / baySpacing));
 
     const longMat = getFacadeMat(wing.storeys, baysLong, style);
+    const frontLongMat = opts?.frontSkipWindows
+      ? getFacadeMat(wing.storeys, baysLong, style, opts.frontSkipWindows)
+      : longMat;
     const shortMat = getFacadeMat(wing.storeys, baysShort, shortStyle);
     const useBrickGable = opts?.isBrickGable ?? (style === 'mill_brick');
 
     const wallBox = new THREE.Mesh(
       new THREE.BoxGeometry(wing.length, totalWallH, wing.width),
-      [shortMat, shortMat, stoneMat, stoneMat, longMat, longMat]
+      [shortMat, shortMat, stoneMat, stoneMat, frontLongMat, longMat]
     );
     wallBox.position.y = wing.eaveH - totalWallH * 0.5;
     wallBox.castShadow = true;
@@ -643,12 +648,20 @@ export function buildBuildings(
       // 1: South-Central Main Range (same ridgeH/mainBaseY so NO dip around front stone chimney, clean roof above Middlemoor!)
       const wSouthMain = makeWing(14.5, 0.2, 42.2, 10.2, angLong, mainBaseY, 13.9, 17.6, 5);
       dunkirkMainWings.push(wSouthMain);
-      const wgSouthMain = addWing(bldg, wSouthMain, true, { skipDormers: true, skipChimneys: true });
+      const wgSouthMain = addWing(bldg, wSouthMain, true, {
+        skipDormers: true,
+        skipChimneys: true,
+        frontSkipWindows: [
+          [1, 13],
+          [1, 11],
+          [1, 8],
+        ],
+      });
       for (const lx of [-16.2, -11.4, -6.6, -2.0, 4.4, 9.8, 15.4]) {
         addGabledDormer(wgSouthMain, lx, 13.9, 3.7, 10.2, 1);
       }
 
-      // Three Coopers / Middlemoor west-facade front doors (corner door + Doors 11 & 12 to the left)
+      // Three Coopers / Middlemoor west-facade front doors aligned cleanly to bays 13 (corner), 11 (Door 11) & 8 (Door 12)
       {
         const creamDoorMat = new THREE.MeshStandardMaterial({ color: 0xe8e3d5, roughness: 0.62 });
         const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0xc9c2b2, roughness: 0.78 });
@@ -659,20 +672,24 @@ export function buildBuildings(
           roughness: 0.3,
         });
 
-        for (const [uDoor, isCorner] of [
-          [32.15, true],
-          [26.55, false],
-          [18.10, false],
+        const baysLong = Math.round(wSouthMain.length / 2.85);
+        const bayWidth = wSouthMain.length / baysLong;
+
+        for (const [bayIdx, isCorner] of [
+          [13, true],
+          [11, false],
+          [8, false],
         ] as [number, boolean][]) {
-          const lx = uDoor - 14.5;
+          const lx = -wSouthMain.length * 0.5 + (bayIdx + 0.5) * bayWidth;
+          const uDoor = 14.5 + lx;
           const [dx, dz] = uvToXZ(uDoor, -5.2);
           const relY = sampleY(dx, dz) - mainBaseY;
-          const doorH = 2.16;
+          const doorH = 2.38;
 
           const doorGroup = new THREE.Group();
           doorGroup.position.set(lx, relY, 5.12);
 
-          // Cream/stone surround & curved-top lintel
+          // Cream/stone surround
           const surround = new THREE.Mesh(
             new THREE.BoxGeometry(1.32, doorH + 0.14, 0.12),
             doorFrameMat
@@ -680,6 +697,12 @@ export function buildBuildings(
           surround.position.set(0, (doorH + 0.14) * 0.5, 0);
           surround.castShadow = true;
           doorGroup.add(surround);
+
+          // Dressed Cotswold stone header lintel matching neighbouring windows
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 0.14), stoneMat);
+          lintel.position.set(0, doorH + 0.16, 0.02);
+          lintel.castShadow = true;
+          doorGroup.add(lintel);
 
           // Cream painted timber door leaf
           const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.06, doorH, 0.14), creamDoorMat);

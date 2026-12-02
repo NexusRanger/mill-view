@@ -109,7 +109,7 @@ export function createUI(
     if (document.body.classList.contains('tv-fullscreen')) {
       idleTimer = window.setTimeout(() => {
         document.body.classList.add('tv-idle');
-      }, 4000);
+      }, 30000);
     }
   };
 

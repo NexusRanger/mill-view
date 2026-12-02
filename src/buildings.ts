@@ -245,11 +245,54 @@ export function buildBuildings(
   });
   const tallWinGlassMat = new THREE.MeshStandardMaterial({
     color: 0x263440,
-    emissive: new THREE.Color(0xffb866),
-    emissiveIntensity: 0.08,
+    emissive: new THREE.Color(0xff8c24),
+    emissiveIntensity: 0.04,
     roughness: 0.14,
     metalness: 0.05,
     envMapIntensity: 1.15,
+  });
+  const featureWaterMat = new THREE.MeshStandardMaterial({
+    color: 0x2a648a,
+    roughness: 0.14,
+    metalness: 0.22,
+    envMapIntensity: 1.25,
+  });
+  const courtyardGravelTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const img = ctx.createImageData(128, 128);
+      for (let py = 0; py < 128; py++) {
+        for (let px = 0; px < 128; px++) {
+          const i = (py * 128 + px) * 4;
+          const n = Math.sin(px * 12.9898 + py * 78.233) * 43758.5453;
+          const rnd = n - Math.floor(n);
+          const v = (rnd - 0.5) * 26;
+          img.data[i] = Math.max(0, Math.min(255, Math.round(131 + v)));
+          img.data[i + 1] = Math.max(0, Math.min(255, Math.round(124 + v * 0.92)));
+          img.data[i + 2] = Math.max(0, Math.min(255, Math.round(117 + v * 0.85)));
+          const fx = px > 112 ? Math.max(0, (127 - px) / 15) : 1;
+          const fy = py > 112 ? Math.max(0, (127 - py) / 15) : 1;
+          const a = fx * fx * (3 - 2 * fx) * (fy * fy * (3 - 2 * fy));
+          img.data[i + 3] = Math.round(a * 255);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  })();
+  const courtyardGravelMat = new THREE.MeshStandardMaterial({
+    map: courtyardGravelTex,
+    transparent: true,
+    roughness: 0.94,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const streetLampGlassMat = new THREE.MeshStandardMaterial({
     color: 0xffe4ad,
@@ -817,12 +860,7 @@ export function buildBuildings(
         playnesWalkGroup.add(leg2Wall);
 
         // Sunken tailrace water pool & culvert emergence froth
-        const tailWaterMat = new THREE.MeshStandardMaterial({
-          color: 0x22332d,
-          roughness: 0.14,
-          metalness: 0.35,
-        });
-        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(26.6, 6.8), tailWaterMat);
+        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(26.6, 6.8), featureWaterMat);
         tailWater.rotation.x = -Math.PI / 2;
         tailWater.position.set(-1.2, walkY - 1.15, 10.95);
         tailWater.receiveShadow = true;
@@ -1069,14 +1107,9 @@ export function buildBuildings(
           const basinGroup = new THREE.Group();
           basinGroup.position.set(-1.2, midGroundY, midFrontZ - 0.02);
 
-          const poolWaterMat = new THREE.MeshStandardMaterial({
-            color: 0x1c2528,
-            roughness: 0.12,
-            metalness: 0.38,
-          });
           const poolWater = new THREE.Mesh(
             new THREE.PlaneGeometry(5.45, basinDepth - 0.25),
-            poolWaterMat
+            featureWaterMat
           );
           poolWater.rotation.x = -Math.PI / 2;
           poolWater.position.set(0, -1.35, basinDepth * 0.5);
@@ -1186,6 +1219,13 @@ export function buildBuildings(
           }
 
           wgMiddlemoor.add(basinGroup);
+
+          // Edge-feathered courtyard gravel patch covering the aerial bush/car blob outside the Middlemoor door
+          const gravelPatch = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.2), courtyardGravelMat);
+          gravelPatch.rotation.x = -Math.PI / 2;
+          gravelPatch.position.set(5.95, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
+          gravelPatch.receiveShadow = true;
+          wgMiddlemoor.add(gravelPatch);
         }
       }
 
@@ -1777,7 +1817,7 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
-      tallWinGlassMat.emissiveIntensity = val;
+      tallWinGlassMat.emissiveIntensity = intensity <= 0.1 ? 0.04 : Math.min(0.95, intensity * 0.55);
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);
@@ -1788,6 +1828,8 @@ export function buildBuildings(
       dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
       redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
       roofMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
+      featureWaterMat.color.setHex(0x2a648a).lerp(new THREE.Color(0x163854), nf);
+      courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }

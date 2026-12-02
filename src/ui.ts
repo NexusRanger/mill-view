@@ -24,8 +24,8 @@ export interface UIActions {
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
   onWindowLightsChange: (mode: WindowLightsMode) => void;
-  getCastUrl: () => string;
-  onCastActiveChange: (active: boolean, send?: (msg: string) => void) => void;
+  getCastUrl?: () => string;
+  onCastActiveChange?: (active: boolean, send?: (msg: string) => void) => void;
 }
 
 export interface UIController {
@@ -287,21 +287,6 @@ export function createUI(
             <span>Weather Dashboard</span>
             <span aria-hidden="true">↗</span>
           </a>
-          <button
-            type="button"
-            class="cast-btn"
-            id="cast-btn"
-            title="Toggle TV Cast Mode (auto-hides menus & optimizes performance)"
-          >
-            <span class="cast-glow-dot"></span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/>
-              <path d="M2 12a9 9 0 0 1 8 8"/>
-              <path d="M2 16a5 5 0 0 1 4 4"/>
-              <line x1="2" y1="20" x2="2.01" y2="20"/>
-            </svg>
-            <span>Cast</span>
-          </button>
         </div>
         <div class="live-status" id="live-status">Winter Dusk · Auto-Orbit</div>
       </div>
@@ -371,7 +356,6 @@ export function createUI(
   const nowBtn = panel.querySelector('#now-btn') as HTMLButtonElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
-  const castBtn = panel.querySelector('#cast-btn') as HTMLButtonElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
   const timeSlider = panel.querySelector('#time-slider') as HTMLInputElement;
   const timeVal = panel.querySelector('#time-val') as HTMLElement;
@@ -387,50 +371,6 @@ export function createUI(
     nowBtn.classList.toggle('active', active);
     weatherDashBtn.classList.toggle('hidden', !active);
   };
-
-  interface CastConnection {
-    onterminate: (() => void) | null;
-    onclose: (() => void) | null;
-    terminate?: () => void;
-    send?: (msg: string) => void;
-  }
-  interface CastRequestCtor {
-    new (urls: string[]): { start: () => Promise<CastConnection> };
-  }
-  let activeCastConn: CastConnection | null = null;
-
-  castBtn.addEventListener('click', async () => {
-    if (activeCastConn) {
-      activeCastConn.terminate?.();
-      activeCastConn = null;
-      castBtn.classList.remove('active');
-      actions.onCastActiveChange(false);
-      return;
-    }
-    const PresentationReq = (window as unknown as { PresentationRequest?: CastRequestCtor })
-      .PresentationRequest;
-    if (PresentationReq) {
-      try {
-        const req = new PresentationReq([actions.getCastUrl()]);
-        const conn = await req.start();
-        activeCastConn = conn;
-        castBtn.classList.add('active');
-        liveStatus.textContent = 'Casting to TV';
-        actions.onCastActiveChange(true, (msg) => conn.send?.(msg));
-        const clearConn = () => {
-          activeCastConn = null;
-          castBtn.classList.remove('active');
-          actions.onCastActiveChange(false);
-        };
-        conn.onterminate = clearConn;
-        conn.onclose = clearConn;
-        return;
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }
-    liveStatus.textContent = 'No Cast device found';
-  });
 
   const syncVisualControls = (
     hour: number,

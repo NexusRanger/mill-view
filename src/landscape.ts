@@ -2405,6 +2405,7 @@ export function buildLandscape(
     dir: 1 | -1;
     speed: number;
     phase: number;
+    cycleLen?: number;
   }
   const trafficCars: TrafficCar[] = [];
   const headMat = new THREE.MeshStandardMaterial({
@@ -2419,6 +2420,13 @@ export function buildLandscape(
     emissiveIntensity: 1.0,
     roughness: 0.25,
     toneMapped: false,
+  });
+  const busInteriorMat = new THREE.MeshStandardMaterial({
+    color: 0x222c36,
+    emissive: new THREE.Color(0xffdca0),
+    emissiveIntensity: 0.0,
+    roughness: 0.25,
+    metalness: 0.15,
   });
 
   if (roadTotalLen > 40) {
@@ -2479,6 +2487,82 @@ export function buildLandscape(
 
       trafficGroup.add(car);
       trafficCars.push({ mesh: car, dir: cfg.dir, speed: cfg.speed, phase: cfg.phase });
+    }
+
+    // Occasional Double-Decker Bus (passes roughly once every 15 minutes = 900s)
+    {
+      const bus = new THREE.Group();
+      const busRedMat = new THREE.MeshStandardMaterial({
+        color: 0xb42422,
+        roughness: 0.38,
+        metalness: 0.25,
+      });
+      const busCreamMat = new THREE.MeshStandardMaterial({
+        color: 0xebe4d2,
+        roughness: 0.45,
+      });
+      const busRoofMat = new THREE.MeshStandardMaterial({
+        color: 0x262a30,
+        roughness: 0.72,
+      });
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.45, 3.85, 10.2), busRedMat);
+      chassis.position.y = 2.38;
+      chassis.castShadow = true;
+      bus.add(chassis);
+
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.24, 10.22), busCreamMat);
+      stripe.position.y = 2.42;
+      bus.add(stripe);
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.16, 10.0), busRoofMat);
+      roof.position.y = 4.35;
+      bus.add(roof);
+
+      // Lit lower & upper passenger deck windows (medium warm interior glow at night)
+      const lowerGlass = new THREE.Mesh(new THREE.BoxGeometry(2.49, 0.88, 9.0), busInteriorMat);
+      lowerGlass.position.set(0, 1.66, -0.2);
+      bus.add(lowerGlass);
+
+      const upperGlass = new THREE.Mesh(new THREE.BoxGeometry(2.49, 0.92, 9.4), busInteriorMat);
+      upperGlass.position.set(0, 3.30, 0.05);
+      bus.add(upperGlass);
+
+      const frontLowerGlass = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.92, 0.1), busInteriorMat);
+      frontLowerGlass.position.set(0, 1.66, 5.08);
+      bus.add(frontLowerGlass);
+
+      const frontUpperGlass = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.92, 0.1), busInteriorMat);
+      frontUpperGlass.position.set(0, 3.30, 5.08);
+      bus.add(frontUpperGlass);
+
+      const busWheelGeom = new THREE.CylinderGeometry(0.46, 0.46, 0.30, 12);
+      busWheelGeom.rotateZ(Math.PI / 2);
+      for (const wx of [-1.14, 1.14]) {
+        for (const wz of [-3.1, 3.1]) {
+          const wh = new THREE.Mesh(busWheelGeom, wheelMat);
+          wh.position.set(wx, 0.46, wz);
+          bus.add(wh);
+        }
+      }
+
+      for (const lx of [-0.82, 0.82]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headMat);
+        hl.position.set(lx, 0.78, 5.11);
+        bus.add(hl);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.08), tailMat);
+        tl.position.set(lx, 0.86, -5.11);
+        bus.add(tl);
+      }
+
+      trafficGroup.add(bus);
+      trafficCars.push({
+        mesh: bus,
+        dir: 1,
+        speed: 13.5,
+        phase: 80,
+        cycleLen: 12150, // 12150m / 13.5 m/s = 900s (15 mins)
+      });
     }
   }
 
@@ -3030,15 +3114,17 @@ export function buildLandscape(
         ga.headGroup.rotation.x = ga.basePitch + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
       }
 
-      // Occasional Moving Traffic on A46 Main Road
+      // Occasional Moving Traffic on A46 Main Road (plus 15-min Double-Decker Bus)
       if (trafficGroup.visible && roadTotalLen > 40) {
         const lampGlow = Math.max(0.25, windowGlow * 2.2);
         headMat.emissiveIntensity = lampGlow;
         tailMat.emissiveIntensity = Math.min(1.6, Math.max(0.3, windowGlow * 1.15));
-        const cycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
+        busInteriorMat.emissiveIntensity = Math.min(0.68, Math.max(0.0, (windowGlow - 0.28) * 0.55));
+        const defaultCycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
 
         for (const car of trafficCars) {
-          const rawPos = (car.phase + elapsed * car.speed) % cycleLen;
+          const carCycleLen = car.cycleLen ?? defaultCycleLen;
+          const rawPos = (car.phase + elapsed * car.speed) % carCycleLen;
           if (rawPos > roadTotalLen - 32) {
             car.mesh.visible = false;
             continue;

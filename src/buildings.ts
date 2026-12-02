@@ -242,7 +242,53 @@ export function buildBuildings(
     emissive: new THREE.Color(0xffbe64),
     emissiveIntensity: 0.12,
     roughness: 0.3,
+    toneMapped: false,
   });
+  const doorLanternHaloMat = new THREE.SpriteMaterial({
+    map: softGlowTex,
+    color: 0xffc668,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const doorLanternGroundGlowMat = new THREE.MeshBasicMaterial({
+    map: softGlowTex,
+    color: 0xffb44c,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  const doorLanternLights: THREE.PointLight[] = [];
+  const addDoorLanternGlow = (
+    parent: THREE.Group,
+    lx: number,
+    ly: number,
+    lz: number,
+    groundY = 0.06
+  ) => {
+    const halo = new THREE.Sprite(doorLanternHaloMat);
+    halo.position.set(lx, ly, lz);
+    halo.scale.set(1.25, 1.25, 1);
+    parent.add(halo);
+
+    const light = new THREE.PointLight(0xffb85c, 0, 9.5, 1.8);
+    light.position.set(lx, ly, lz + 0.28);
+    parent.add(light);
+    doorLanternLights.push(light);
+
+    const groundGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 4.4),
+      doorLanternGroundGlowMat
+    );
+    groundGlow.rotation.x = -Math.PI / 2;
+    groundGlow.position.set(lx, groundY, lz + 1.15);
+    parent.add(groundGlow);
+  };
   const tallWinGlassMat = new THREE.MeshStandardMaterial({
     color: 0x263440,
     emissive: new THREE.Color(0xff8c24),
@@ -804,6 +850,7 @@ export function buildBuildings(
         const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
         lanternCap.position.set(1.05, 2.24, 0.16);
         archGroup.add(lanternCap);
+        addDoorLanternGlow(archGroup, 1.05, 2.08, 0.16, 0.06);
 
         wgNorthMain.add(archGroup);
 
@@ -1097,6 +1144,7 @@ export function buildBuildings(
           const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
           lanternCap.position.set(0.86, 2.24, 0.16);
           doorGroup.add(lanternCap);
+          addDoorLanternGlow(doorGroup, 0.86, 2.08, 0.16, 0.06);
 
           wgMiddlemoor.add(doorGroup);
         }
@@ -1126,49 +1174,63 @@ export function buildBuildings(
           siltBed.position.set(0, -1.48, basinDepth * 0.5);
           basinGroup.add(siltBed);
 
-          // Marsh weeds & rushes growing in the sunken water (mostly along edges & corners)
-          const weedGreenMat = new THREE.MeshStandardMaterial({ color: 0x3b4c2d, roughness: 0.88 });
-          const weedRussetMat = new THREE.MeshStandardMaterial({ color: 0x5b4d32, roughness: 0.9 });
-          const weedClusters: [number, number, number][] = [
-            [-2.35, 0.7, 0.75],
-            [-1.85, 1.1, 0.62],
-            [-2.25, 2.2, 0.52],
-            [-2.1, 3.6, 0.68],
-            [-2.3, 4.9, 0.8],
-            [-2.15, 6.2, 0.58],
-            [-1.95, 7.0, 0.85],
-            [-1.05, 7.1, 0.48],
-            [0.2, 6.95, 0.55],
-            [1.45, 7.1, 0.72],
-            [2.3, 6.9, 0.64],
-            [2.25, 5.4, 0.45],
-            [2.35, 4.1, 0.7],
-            [2.15, 2.7, 0.58],
-            [2.3, 1.4, 0.78],
-            [1.75, 0.75, 0.5],
-            [-0.45, 1.45, 0.42],
-            [0.65, 4.4, 0.38],
-          ];
-          weedClusters.forEach(([wx, wz, h], cIdx) => {
-            for (let b = 0; b < 5; b++) {
-              const bladeH = h * (0.65 + ((cIdx * 5 + b) % 5) * 0.12);
-              const bladeGeom = new THREE.ConeGeometry(0.032, bladeH, 5);
-              const blade = new THREE.Mesh(
-                bladeGeom,
-                (cIdx + b) % 3 === 0 ? weedRussetMat : weedGreenMat
-              );
-              const offA = (cIdx * 1.7 + b * 1.25) % (Math.PI * 2);
-              const offR = 0.08 + ((cIdx + b) % 3) * 0.06;
-              blade.position.set(
-                wx + Math.cos(offA) * offR,
-                -1.35 + bladeH * 0.42,
-                wz + Math.sin(offA) * offR
-              );
-              blade.rotation.z = Math.cos(offA) * 0.24;
-              blade.rotation.x = Math.sin(offA) * 0.24;
-              basinGroup.add(blade);
+          // Dense marsh weeds, rushes & low sedge tussocks (more weed than water, leaving natural blue pockets)
+          const weedRand = (seed: number) => {
+            const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+            return v - Math.floor(v);
+          };
+          const inOpenPocket = (px: number, pz: number) =>
+            Math.hypot(px - -0.35, pz - 2.1) < 0.85 ||
+            Math.hypot(px - 0.85, pz - 4.3) < 0.90 ||
+            Math.hypot(px - -0.95, pz - 5.6) < 0.80;
+
+          const weedPadMat = new THREE.MeshStandardMaterial({ color: 0x2f3e24, roughness: 0.92 });
+          const padGeom = new THREE.SphereGeometry(0.42, 8, 6);
+          const padCount = 36;
+          const padMesh = new THREE.InstancedMesh(padGeom, weedPadMat, padCount);
+          const weedDummy = new THREE.Object3D();
+          let placedPads = 0;
+          for (let s = 1; s < 300 && placedPads < padCount; s++) {
+            const px = -2.35 + weedRand(s * 3.1) * 4.7;
+            const pz = 0.55 + weedRand(s * 5.7) * (basinDepth - 1.1);
+            if (inOpenPocket(px, pz)) continue;
+            const sc = 0.8 + weedRand(s * 7.3) * 0.65;
+            weedDummy.position.set(px, -1.32, pz);
+            weedDummy.rotation.set(0, weedRand(s * 9.1) * Math.PI, 0);
+            weedDummy.scale.set(sc, 0.28 * sc, sc * (0.85 + weedRand(s * 11.3) * 0.3));
+            weedDummy.updateMatrix();
+            padMesh.setMatrixAt(placedPads++, weedDummy.matrix);
+          }
+          padMesh.count = placedPads;
+          padMesh.instanceMatrix.needsUpdate = true;
+          basinGroup.add(padMesh);
+
+          const weedGreenMat = new THREE.MeshStandardMaterial({ color: 0x3a4d2c, roughness: 0.88 });
+          const weedRussetMat = new THREE.MeshStandardMaterial({ color: 0x5c4c30, roughness: 0.9 });
+          const reedGeom = new THREE.ConeGeometry(0.036, 1.0, 5);
+          const addReedBatch = (mat: THREE.MeshStandardMaterial, count: number, seedBase: number) => {
+            const mesh = new THREE.InstancedMesh(reedGeom, mat, count);
+            let placed = 0;
+            for (let s = 1; s < count * 5 && placed < count; s++) {
+              const idx = seedBase + s;
+              const px = -2.55 + weedRand(idx * 2.3) * 5.1;
+              const pz = 0.35 + weedRand(idx * 4.1) * (basinDepth - 0.7);
+              if (inOpenPocket(px, pz)) continue;
+              const h = 0.45 + weedRand(idx * 6.7) * 0.85;
+              const leanA = weedRand(idx * 8.9) * Math.PI * 2;
+              const leanT = 0.08 + weedRand(idx * 10.3) * 0.28;
+              weedDummy.position.set(px, -1.35 + h * 0.42, pz);
+              weedDummy.rotation.set(Math.sin(leanA) * leanT, 0, Math.cos(leanA) * leanT);
+              weedDummy.scale.set(1, h, 1);
+              weedDummy.updateMatrix();
+              mesh.setMatrixAt(placed++, weedDummy.matrix);
             }
-          });
+            mesh.count = placed;
+            mesh.instanceMatrix.needsUpdate = true;
+            basinGroup.add(mesh);
+          };
+          addReedBatch(weedGreenMat, 260, 100);
+          addReedBatch(weedRussetMat, 160, 1000);
 
           // Solid stone basin retaining walls extending into terrain
           const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.85, 2.1, 0.28), stoneMat);
@@ -1308,6 +1370,7 @@ export function buildBuildings(
           const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.12, 6), ironMat);
           lanternCap.position.set(0, doorH + 0.44, 0.14);
           doorGroup.add(lanternCap);
+          addDoorLanternGlow(doorGroup, 0, doorH + 0.28, 0.14, 0.06);
 
           if (isCorner) {
             const stepPad = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.10, 0.65), doorFrameMat);
@@ -1838,7 +1901,12 @@ export function buildBuildings(
       streetLampLight.intensity = lampPower * 7.0;
       streetLampHaloMat.opacity = lampPower * 0.65;
       streetLampGroundGlowMat.opacity = lampPower * 0.52;
-      doorLanternGlassMat.emissiveIntensity = 0.12 + lampPower * 1.8;
+      doorLanternGlassMat.emissiveIntensity = 0.12 + lampPower * 2.4;
+      doorLanternHaloMat.opacity = lampPower * 0.58;
+      doorLanternGroundGlowMat.opacity = lampPower * 0.46;
+      for (const pl of doorLanternLights) {
+        pl.intensity = lampPower * 3.8;
+      }
     },
     setSnowCover: (amount: number) => {
       roofSnowUniform.value = THREE.MathUtils.clamp(amount, 0, 1);

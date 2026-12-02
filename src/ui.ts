@@ -21,7 +21,6 @@ export interface UIActions {
   onPresetSelect: (preset: CameraPreset) => void;
   onPoiSelect: (poi: PoiData) => void;
   onToggleTrees: (visible: boolean) => void;
-  onToggleAerial: (visible: boolean) => void;
   onToggleAutoOrbit: (enabled: boolean) => void;
   onToggleClearView: (enabled: boolean) => void;
   onToggleFastMode: (fast: boolean) => void;
@@ -341,15 +340,10 @@ export function createUI(
           <button class="toggle-btn active" id="tog-trees">Trees (${metadata.counts.trees})</button>
           <button class="toggle-btn active" id="tog-clear">Clear View</button>
           <button class="toggle-btn active" id="tog-lights">Lights: Some</button>
-          <button class="toggle-btn active" id="tog-aerial">Aerial Imagery</button>
-          <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
-          <button
-            class="toggle-btn ${initialState.fastMode ? '' : 'active'}"
-            id="tog-quality"
-            style="grid-column: 1 / -1;"
-          >
-            ${initialState.fastMode ? 'Quality: Fast (Smooth)' : 'Quality: High'}
+          <button class="toggle-btn ${initialState.fastMode ? '' : 'active'}" id="tog-quality">
+            ${initialState.fastMode ? 'Quality: Fast' : 'Quality: High'}
           </button>
+          <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
         </div>
       </div>
     </div>
@@ -516,14 +510,6 @@ export function createUI(
     actions.onToggleTrees(treesVisible);
   });
 
-  let aerialVisible = true;
-  const togAerial = panel.querySelector('#tog-aerial') as HTMLButtonElement;
-  togAerial.addEventListener('click', () => {
-    aerialVisible = !aerialVisible;
-    togAerial.classList.toggle('active', aerialVisible);
-    actions.onToggleAerial(aerialVisible);
-  });
-
   let autoOrbit = initialState.autoOrbit;
   const togOrbit = panel.querySelector('#tog-orbit') as HTMLButtonElement;
   togOrbit.addEventListener('click', () => {
@@ -560,7 +546,7 @@ export function createUI(
   togQuality.addEventListener('click', () => {
     fastMode = !fastMode;
     togQuality.classList.toggle('active', !fastMode);
-    togQuality.textContent = fastMode ? 'Quality: Fast (Smooth)' : 'Quality: High';
+    togQuality.textContent = fastMode ? 'Quality: Fast' : 'Quality: High';
     actions.onToggleFastMode(fastMode);
   });
 

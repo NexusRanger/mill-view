@@ -238,9 +238,9 @@ async function init() {
       }
     }
     if (isChristmas) base = Math.max(base, 0.88);
-    if (lightsMode === 'many') return Math.min(0.98, base * 1.32 + 0.14);
-    if (lightsMode === 'few') return Math.max(0.06, base * 0.48);
-    return base;
+    if (lightsMode === 'many') return Math.min(0.98, base * 1.35 + 0.16);
+    if (lightsMode === 'few') return THREE.MathUtils.clamp(base * 0.24, 0.04, 0.22);
+    return THREE.MathUtils.clamp(base * 0.56, 0.08, 0.54);
   };
 
   landscape.setSeason(currentSeason);
@@ -568,7 +568,6 @@ async function init() {
         flyTo(dest, [poi.x, poi.y - 2.0, poi.z], 1.1);
       },
       onToggleTrees: (visible) => landscape.setTreesVisible(visible),
-      onToggleAerial: (visible) => terrain.setAerialVisible(visible),
       onToggleAutoOrbit: (enabled) => {
         controls.autoRotate = enabled;
         controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;

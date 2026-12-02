@@ -2085,10 +2085,23 @@ export function buildLandscape(
     headGroup: THREE.Group;
     phase: number;
     basePitch: number;
+    group?: THREE.Group;
+    legs?: THREE.Object3D[];
+    homeX?: number;
+    homeZ?: number;
+    x?: number;
+    z?: number;
+    yaw?: number;
+    targetX?: number;
+    targetZ?: number;
+    walkTimer?: number;
+    isWalking?: boolean;
+    stridePhase?: number;
+    seed?: number;
   }
   const grazingAnimals: GrazingAnimal[] = [];
 
-  const buildSheep = (seedIdx: number): THREE.Group => {
+  const buildSheep = (seedIdx: number, homeX: number, homeZ: number): THREE.Group => {
     const sheep = new THREE.Group();
     const woolMat = new THREE.MeshStandardMaterial({ color: 0xf2efe4, roughness: 0.95 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x2c2824, roughness: 0.85 });
@@ -2114,13 +2127,18 @@ export function buildLandscape(
     tail.position.set(0, 0.56, -0.58);
     sheep.add(tail);
 
+    const legs: THREE.Object3D[] = [];
     const legGeom = new THREE.CylinderGeometry(0.045, 0.04, 0.36, 6);
     for (const lx of [-0.18, 0.18]) {
       for (const lz of [-0.30, 0.30]) {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(lx, 0.36, lz);
         const leg = new THREE.Mesh(legGeom, darkMat);
-        leg.position.set(lx, 0.18, lz);
+        leg.position.set(0, -0.18, 0);
         leg.castShadow = true;
-        sheep.add(leg);
+        legPivot.add(leg);
+        sheep.add(legPivot);
+        legs.push(legPivot);
       }
     }
 
@@ -2142,10 +2160,34 @@ export function buildLandscape(
 
     const sc = 0.88 + seeded(seedIdx * 17) * 0.24;
     sheep.scale.setScalar(sc);
-    const isGrazing = seeded(seedIdx * 23) > 0.3;
-    const basePitch = isGrazing ? 0.55 : 0.05;
+    const isWalking = (seedIdx - 1) % 2 === 0;
+    const basePitch = isWalking ? 0.08 : 0.56;
     headGroup.rotation.x = basePitch;
-    grazingAnimals.push({ headGroup, phase: seeded(seedIdx * 31) * Math.PI * 2, basePitch });
+    const initAng = seeded(seedIdx * 41 + 7) * Math.PI * 2;
+    const initDist = 2.5 + seeded(seedIdx * 53 + 3) * 4.2;
+    const tx = homeX + Math.cos(initAng) * initDist;
+    const tz = homeZ + Math.sin(initAng) * initDist;
+    sheep.position.set(homeX, sampleY(homeX, homeZ), homeZ);
+    sheep.rotation.y = initAng;
+
+    grazingAnimals.push({
+      headGroup,
+      phase: seeded(seedIdx * 31) * Math.PI * 2,
+      basePitch,
+      group: sheep,
+      legs,
+      homeX,
+      homeZ,
+      x: homeX,
+      z: homeZ,
+      yaw: initAng,
+      targetX: tx,
+      targetZ: tz,
+      walkTimer: 2 + seeded(seedIdx * 61 + 9) * 10,
+      isWalking,
+      stridePhase: seeded(seedIdx * 71) * Math.PI * 2,
+      seed: seedIdx * 19.7,
+    });
     return sheep;
   };
 
@@ -2159,9 +2201,7 @@ export function buildLandscape(
     [-139.0, 34.5],
   ];
   sheepSpots.forEach(([sx, sz], idx) => {
-    const sh = buildSheep(idx + 1);
-    sh.position.set(sx, sampleY(sx, sz), sz);
-    sh.rotation.y = seeded(idx * 41 + 7) * Math.PI * 2;
+    const sh = buildSheep(idx + 1, sx, sz);
     group.add(sh);
   });
 
@@ -3625,10 +3665,97 @@ export function buildLandscape(
         }
       }
 
-      // Gentle grazing head nod for sheep & Christmas reindeer
+      // Gentle roaming & grazing for pasture sheep + head nod for Christmas reindeer
+      const sDt = Math.min(dt, 0.1);
+      const sheepHash = (n: number) => {
+        const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+        return s - Math.floor(s);
+      };
       for (let g = 0; g < grazingAnimals.length; g++) {
         const ga = grazingAnimals[g];
-        ga.headGroup.rotation.x = ga.basePitch + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
+        if (!ga.group || !ga.legs || ga.homeX === undefined || ga.homeZ === undefined) {
+          ga.headGroup.rotation.x = ga.basePitch + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
+          continue;
+        }
+
+        ga.walkTimer = (ga.walkTimer ?? 0) - sDt;
+        if (ga.walkTimer <= 0) {
+          ga.isWalking = !ga.isWalking;
+          const h1 = sheepHash((ga.seed ?? g) + elapsed * 0.73);
+          const h2 = sheepHash((ga.seed ?? g) * 2.1 + elapsed * 1.37);
+          if (ga.isWalking) {
+            const ang = h1 * Math.PI * 2;
+            const dist = 2.5 + h2 * 4.5;
+            ga.targetX = ga.homeX + Math.cos(ang) * dist;
+            ga.targetZ = ga.homeZ + Math.sin(ang) * dist;
+            ga.walkTimer = 6.0 + h1 * 7.0;
+          } else {
+            ga.walkTimer = 7.0 + h2 * 10.0;
+          }
+        }
+
+        if (ga.isWalking && ga.x !== undefined && ga.z !== undefined && ga.targetX !== undefined && ga.targetZ !== undefined) {
+          let tdx = ga.targetX - ga.x;
+          let tdz = ga.targetZ - ga.z;
+          const tDist = Math.hypot(tdx, tdz);
+          if (tDist < 0.45) {
+            ga.isWalking = false;
+            ga.walkTimer = 7.0 + sheepHash((ga.seed ?? g) + elapsed) * 9.0;
+          } else {
+            let vx = tdx / tDist;
+            let vz = tdz / tDist;
+            for (let k = 0; k < grazingAnimals.length; k++) {
+              if (k === g) continue;
+              const other = grazingAnimals[k];
+              if (other.x === undefined || other.z === undefined) continue;
+              const sdx = ga.x - other.x;
+              const sdz = ga.z - other.z;
+              const sDist = Math.hypot(sdx, sdz);
+              if (sDist > 0.05 && sDist < 1.8) {
+                const push = (1.8 - sDist) / 1.8;
+                vx += (sdx / sDist) * push * 1.4;
+                vz += (sdz / sDist) * push * 1.4;
+              }
+            }
+            const vLen = Math.hypot(vx, vz) || 1;
+            const speed = 0.62;
+            vx = (vx / vLen) * speed;
+            vz = (vz / vLen) * speed;
+
+            const nx = ga.x + vx * sDt;
+            const nz = ga.z + vz * sDt;
+            if (Math.hypot(nx - ga.homeX, nz - ga.homeZ) <= 7.5) {
+              ga.x = nx;
+              ga.z = nz;
+            }
+            const targetYaw = Math.atan2(vx, vz);
+            let dYaw = targetYaw - (ga.yaw ?? 0);
+            while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+            while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+            ga.yaw = (ga.yaw ?? 0) + dYaw * Math.min(1, sDt * 4.5);
+
+            ga.group.position.set(ga.x, sampleY(ga.x, ga.z), ga.z);
+            ga.group.rotation.y = ga.yaw;
+
+            ga.stridePhase = (ga.stridePhase ?? 0) + sDt * 5.2;
+            const swing = Math.sin(ga.stridePhase) * 0.38;
+            ga.legs[0].rotation.x = swing;
+            ga.legs[3].rotation.x = swing;
+            ga.legs[1].rotation.x = -swing;
+            ga.legs[2].rotation.x = -swing;
+
+            const walkHead = 0.08 + Math.sin(ga.stridePhase) * 0.05;
+            ga.headGroup.rotation.x += (walkHead - ga.headGroup.rotation.x) * Math.min(1, sDt * 5.0);
+          }
+        }
+
+        if (!ga.isWalking) {
+          for (let l = 0; l < ga.legs.length; l++) {
+            ga.legs[l].rotation.x += (0 - ga.legs[l].rotation.x) * Math.min(1, sDt * 6.0);
+          }
+          const grazeHead = 0.56 + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
+          ga.headGroup.rotation.x += (grazeHead - ga.headGroup.rotation.x) * Math.min(1, sDt * 4.0);
+        }
       }
 
       // Occasional Moving Traffic on A46 Main Road (plus 15-min Double-Decker Bus)

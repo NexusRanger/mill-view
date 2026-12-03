@@ -393,7 +393,61 @@ export function buildBuildings(
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
   });
+
+  const addHeritageStreetLamp = (parent: THREE.Group, x: number, y: number, z: number) => {
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(x, y, z);
+
+    const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 8), ironMat);
+    basePlinth.position.y = 0.225;
+    basePlinth.castShadow = true;
+    lampGroup.add(basePlinth);
+
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 3.1, 8), ironMat);
+    post.position.y = 0.45 + 1.55;
+    post.castShadow = true;
+    lampGroup.add(post);
+
+    const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.045), ironMat);
+    crossbar.position.y = 2.95;
+    lampGroup.add(crossbar);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.08, 0.1, 6), ironMat);
+    collar.position.y = 3.34;
+    lampGroup.add(collar);
+
+    const lanternCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.11, 0.38, 6),
+      streetLampGlassMat
+    );
+    lanternCore.position.y = 3.55;
+    lampGroup.add(lanternCore);
+
+    const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 6), ironMat);
+    lanternRoof.position.y = 3.82;
+    lampGroup.add(lanternRoof);
+
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), ironMat);
+    finial.position.y = 3.96;
+    lampGroup.add(finial);
+
+    parent.add(lampGroup);
+
+    const haloSprite = new THREE.Sprite(streetLampHaloMat);
+    haloSprite.position.set(x, y + 3.58, z);
+    haloSprite.scale.set(2.2, 2.2, 1);
+    parent.add(haloSprite);
+
+    const groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), streetLampGroundGlowMat);
+    groundGlow.rotation.x = -Math.PI / 2;
+    groundGlow.position.set(x, y + 0.08, z);
+    groundGlow.renderOrder = 3;
+    parent.add(groundGlow);
+  };
 
   interface FacadeEntry {
     mat: THREE.MeshStandardMaterial;
@@ -1042,6 +1096,93 @@ export function buildBuildings(
         addRailingSegment(12.15, 7.42, 12.15, 14.38, 1.75); // Leg 2 corner-to-roadway railing
         addRailingSegment(-14.5, 14.35, 12.15, 14.35, 1.9); // West roadway bridge railing
 
+        // Kerbed flowerbed hugging the roadway side of the Playnes water-feature railing
+        {
+          const addBedKerb = (kx: number, kz: number, kLenX: number, kLenZ: number) => {
+            const kerb = new THREE.Mesh(new THREE.BoxGeometry(kLenX, 0.63, kLenZ), stoneMat);
+            kerb.position.set(kx, walkY - 0.135, kz);
+            kerb.receiveShadow = true;
+            playnesWalkGroup.add(kerb);
+          };
+          addBedKerb(-0.325, 15.85, 25.15, 0.22); // Front roadway kerb
+          addBedKerb(-12.8, 15.115, 0.22, 1.47); // West/left return kerb
+          addBedKerb(12.15, 15.115, 0.22, 1.47); // East/right return kerb
+
+          const bedSoilMat = new THREE.MeshStandardMaterial({ color: 0x342a21, roughness: 0.96 });
+          const bedSoil = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.22, 1.38), bedSoilMat);
+          bedSoil.position.set(-0.325, walkY + 0.02, 15.10);
+          bedSoil.receiveShadow = true;
+          playnesWalkGroup.add(bedSoil);
+
+          const bedShrubGeom = new THREE.DodecahedronGeometry(1, 0);
+          const bedShrubMats = [
+            new THREE.MeshStandardMaterial({ color: 0x284028, roughness: 0.9 }), // Dark evergreen
+            new THREE.MeshStandardMaterial({ color: 0x445a3a, roughness: 0.9 }), // Sage herb green
+            new THREE.MeshStandardMaterial({ color: 0x7a4b2d, roughness: 0.88 }), // Warm russet twigs
+          ];
+          const bedShrubs: [number, number, number, number, number][] = [
+            [-11.9, 15.14, 0.62, 0.72, 0],
+            [-10.8, 14.98, 0.56, 0.66, 2],
+            [-9.5, 15.18, 0.36, 0.38, 1],
+            [-8.0, 15.02, 0.42, 0.46, 0],
+            [-6.4, 15.15, 0.38, 0.40, 1],
+            [-4.8, 15.05, 0.48, 0.54, 2],
+            [-3.2, 15.20, 0.34, 0.36, 1],
+            [-1.5, 15.04, 0.50, 0.58, 2],
+            [0.2, 15.16, 0.38, 0.42, 0],
+            [1.9, 14.96, 0.40, 0.42, 1],
+            [3.6, 15.18, 0.36, 0.38, 0],
+            [5.4, 15.02, 0.46, 0.52, 2],
+            [7.2, 15.14, 0.38, 0.40, 1],
+            [9.1, 15.00, 0.44, 0.48, 0],
+            [10.9, 15.12, 0.52, 0.58, 2],
+          ];
+          for (const [sx, sz, rad, hScale, mIdx] of bedShrubs) {
+            for (const [ox, oz, sMul] of [
+              [0, 0, 1.0],
+              [-rad * 0.42, rad * 0.16, 0.68],
+              [rad * 0.38, -rad * 0.14, 0.65],
+            ]) {
+              const shrub = new THREE.Mesh(bedShrubGeom, bedShrubMats[mIdx]);
+              shrub.position.set(sx + ox, walkY + 0.10 + hScale * 0.42 * sMul, sz + oz);
+              shrub.scale.set(rad * sMul, hScale * sMul, rad * sMul);
+              shrub.rotation.y = (sx + ox) * 1.1;
+              shrub.receiveShadow = true;
+              playnesWalkGroup.add(shrub);
+            }
+          }
+
+          const bedFlowerGeom = new THREE.SphereGeometry(0.10, 6, 5);
+          const bedFlowerMats = [
+            new THREE.MeshStandardMaterial({ color: 0xd96b88, roughness: 0.75 }),
+            new THREE.MeshStandardMaterial({ color: 0xe6c24a, roughness: 0.75 }),
+            new THREE.MeshStandardMaterial({ color: 0x9c7ec4, roughness: 0.75 }),
+            new THREE.MeshStandardMaterial({ color: 0xc43c44, roughness: 0.75 }),
+          ];
+          const bedFlowers: [number, number, number][] = [
+            [-9.2, 15.02, 2],
+            [-7.4, 15.22, 0],
+            [-5.6, 14.98, 1],
+            [-3.9, 15.14, 2],
+            [-2.2, 15.24, 3],
+            [-0.4, 15.00, 0],
+            [1.3, 15.20, 1],
+            [3.0, 14.98, 2],
+            [4.7, 15.22, 3],
+            [6.5, 14.96, 1],
+            [8.3, 15.18, 0],
+            [10.1, 14.98, 2],
+          ];
+          for (const [fx, fz, fmIdx] of bedFlowers) {
+            const bloom = new THREE.Mesh(bedFlowerGeom, bedFlowerMats[fmIdx]);
+            bloom.position.set(fx, walkY + 0.24, fz);
+            playnesWalkGroup.add(bloom);
+          }
+
+          // Old-fashioned black cast-iron street lamp rising from the NW end of the flowerbed
+          addHeritageStreetLamp(playnesWalkGroup, -11.4, walkY + 0.05, 15.05);
+        }
+
         wgNorthMain.add(playnesWalkGroup);
       }
 
@@ -1049,53 +1190,7 @@ export function buildBuildings(
       {
         const [slx, slz] = uvToXZ(-42.5, -15.5);
         const sly = sampleY(slx, slz);
-        const lampGroup = new THREE.Group();
-        lampGroup.position.set(slx, sly, slz);
-
-        const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.45, 8), ironMat);
-        basePlinth.position.y = 0.225;
-        basePlinth.castShadow = true;
-        lampGroup.add(basePlinth);
-
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.095, 3.1, 8), ironMat);
-        post.position.y = 0.45 + 1.55;
-        post.castShadow = true;
-        lampGroup.add(post);
-
-        const crossbar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.045), ironMat);
-        crossbar.position.y = 2.95;
-        lampGroup.add(crossbar);
-
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.08, 0.1, 6), ironMat);
-        collar.position.y = 3.34;
-        lampGroup.add(collar);
-
-        const lanternCore = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.16, 0.11, 0.38, 6),
-          streetLampGlassMat
-        );
-        lanternCore.position.y = 3.55;
-        lampGroup.add(lanternCore);
-
-        const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 6), ironMat);
-        lanternRoof.position.y = 3.82;
-        lampGroup.add(lanternRoof);
-
-        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 6), ironMat);
-        finial.position.y = 3.96;
-        lampGroup.add(finial);
-
-        group.add(lampGroup);
-
-        const haloSprite = new THREE.Sprite(streetLampHaloMat);
-        haloSprite.position.set(slx, sly + 3.58, slz);
-        haloSprite.scale.set(2.2, 2.2, 1);
-        group.add(haloSprite);
-
-        const groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 8.5), streetLampGroundGlowMat);
-        groundGlow.rotation.x = -Math.PI / 2;
-        groundGlow.position.set(slx, sly + 0.08, slz);
-        group.add(groundGlow);
+        addHeritageStreetLamp(group, slx, sly, slz);
       }
 
       // 1a: Middlemoor Mill (4 above-ground storeys, stepped 1.6m forward relative to Coopers Mill)

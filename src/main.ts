@@ -382,19 +382,82 @@ async function init() {
     toTarget: new THREE.Vector3(),
   };
 
-  const panPosCurve = new THREE.CatmullRomCurve3([
+  const pondY = site.pond.waterY;
+  const swanCamY = Math.max(pondY + 2.3, terrain.sampleY(110, 130) + 2.3);
+  const swanTargetY = Math.max(pondY + 3.2, terrain.sampleY(62, 54) + 1.5);
+  const sheepCamY1 = terrain.sampleY(-153, 35) + 3.2;
+  const sheepCamY2 = terrain.sampleY(-151, 32) + 3.2;
+  const sheepTargetY = terrain.sampleY(-116, 4) + 2.5;
+
+  const swanLingerStartPos = new THREE.Vector3(112, swanCamY, 129);
+  const swanLingerEndPos = new THREE.Vector3(108, swanCamY, 131);
+  const swanLingerStartTarget = new THREE.Vector3(62, swanTargetY, 54);
+  const swanLingerEndTarget = new THREE.Vector3(60, swanTargetY, 52);
+
+  const sheepLingerStartPos = new THREE.Vector3(-153, sheepCamY1, 35);
+  const sheepLingerEndPos = new THREE.Vector3(-151, sheepCamY2, 32);
+  const sheepLingerStartTarget = new THREE.Vector3(-116, sheepTargetY, 4);
+  const sheepLingerEndTarget = new THREE.Vector3(-114, sheepTargetY, 2);
+
+  const panOutPos = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-98, 42, -166),
     new THREE.Vector3(-148, 88, 30),
     new THREE.Vector3(18, 48, 178),
-    new THREE.Vector3(154, 28, 166),
+    new THREE.Vector3(148, 26, 162),
+    swanLingerStartPos.clone(),
   ]);
-  const panTargetCurve = new THREE.CatmullRomCurve3([
+  const panOutTarget = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-18, 12, -88),
     new THREE.Vector3(-12, 10, -48),
     new THREE.Vector3(32, 9, 8),
     new THREE.Vector3(72, 7, 52),
+    swanLingerStartTarget.clone(),
   ]);
-  const panMode = { active: initialPreset.id === 'pan', t: 0, dir: 1 as 1 | -1, legDuration: 30 };
+
+  const panToSheepPos = new THREE.CatmullRomCurve3([
+    swanLingerEndPos.clone(),
+    new THREE.Vector3(20, 44, 172),
+    new THREE.Vector3(-92, 52, 112),
+    sheepLingerStartPos.clone(),
+  ]);
+  const panToSheepTarget = new THREE.CatmullRomCurve3([
+    swanLingerEndTarget.clone(),
+    new THREE.Vector3(12, 12, 24),
+    new THREE.Vector3(-85, 18, 16),
+    sheepLingerStartTarget.clone(),
+  ]);
+
+  const panToNwPos = new THREE.CatmullRomCurve3([
+    sheepLingerEndPos.clone(),
+    new THREE.Vector3(-146, 64, -58),
+    new THREE.Vector3(-98, 42, -166),
+  ]);
+  const panToNwTarget = new THREE.CatmullRomCurve3([
+    sheepLingerEndTarget.clone(),
+    new THREE.Vector3(-42, 14, -64),
+    new THREE.Vector3(-18, 12, -88),
+  ]);
+
+  type PanPhase = 'outbound' | 'linger_swans' | 'return_to_sheep' | 'linger_sheep' | 'return_to_nw';
+  const panMode = {
+    active: initialPreset.id === 'pan',
+    phase: 'outbound' as PanPhase,
+    t: 0,
+  };
+  const panPhaseDurations: Record<PanPhase, number> = {
+    outbound: 26,
+    linger_swans: 4.5,
+    return_to_sheep: 16,
+    linger_sheep: 4.5,
+    return_to_nw: 14,
+  };
+  const panNextPhase: Record<PanPhase, PanPhase> = {
+    outbound: 'linger_swans',
+    linger_swans: 'return_to_sheep',
+    return_to_sheep: 'linger_sheep',
+    linger_sheep: 'return_to_nw',
+    return_to_nw: 'outbound',
+  };
   const panPosTmp = new THREE.Vector3();
   const panTargetTmp = new THREE.Vector3();
 
@@ -412,8 +475,8 @@ async function init() {
     activePresetId = preset.id;
     if (preset.id === 'pan') {
       panMode.active = autoOrbitEnabled;
+      panMode.phase = 'outbound';
       panMode.t = 0;
-      panMode.dir = 1;
       controls.autoRotate = false;
       flyTo(preset.position, preset.target, 1.35);
       return;
@@ -811,18 +874,30 @@ async function init() {
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, s);
       if (flight.t >= 1) flight.active = false;
     } else if (panMode.active) {
-      panMode.t += (dt / panMode.legDuration) * panMode.dir;
-      if (panMode.t >= 1) {
-        panMode.t = 1;
-        panMode.dir = -1;
-      } else if (panMode.t <= 0) {
-        panMode.t = 0;
-        panMode.dir = 1;
+      panMode.t += dt / panPhaseDurations[panMode.phase];
+      while (panMode.t >= 1) {
+        panMode.t -= 1;
+        panMode.phase = panNextPhase[panMode.phase];
       }
-      const s = panMode.t * panMode.t * (3 - 2 * panMode.t);
-      const u = s * 0.4 + panMode.t * 0.6;
-      panPosCurve.getPoint(u, panPosTmp);
-      panTargetCurve.getPoint(u, panTargetTmp);
+      const t = panMode.t;
+      const s = t * t * (3 - 2 * t);
+      const u = s * 0.55 + t * 0.45;
+      if (panMode.phase === 'outbound') {
+        panOutPos.getPoint(u, panPosTmp);
+        panOutTarget.getPoint(u, panTargetTmp);
+      } else if (panMode.phase === 'linger_swans') {
+        panPosTmp.lerpVectors(swanLingerStartPos, swanLingerEndPos, s);
+        panTargetTmp.lerpVectors(swanLingerStartTarget, swanLingerEndTarget, s);
+      } else if (panMode.phase === 'return_to_sheep') {
+        panToSheepPos.getPoint(u, panPosTmp);
+        panToSheepTarget.getPoint(u, panTargetTmp);
+      } else if (panMode.phase === 'linger_sheep') {
+        panPosTmp.lerpVectors(sheepLingerStartPos, sheepLingerEndPos, s);
+        panTargetTmp.lerpVectors(sheepLingerStartTarget, sheepLingerEndTarget, s);
+      } else {
+        panToNwPos.getPoint(u, panPosTmp);
+        panToNwTarget.getPoint(u, panTargetTmp);
+      }
       camera.position.copy(panPosTmp);
       controls.target.copy(panTargetTmp);
     }

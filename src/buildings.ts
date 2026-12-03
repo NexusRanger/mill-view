@@ -1045,10 +1045,35 @@ export function buildBuildings(
         streamArchRing.position.set(-6.3, walkY - 1.05, 5.15);
         playnesWalkGroup.add(streamArchRing);
 
-        // Sunken tailrace water contained south/right of the patio (main basin + back-stream inlet)
-        const tailWater = new THREE.Mesh(new THREE.PlaneGeometry(23.65, 6.95), featureWaterMat);
+        // Curved outer pool contour from patio SE corner (-11.5, 12.6) around to Leg 1/2 corner (12.0, 7.6)
+        const poolCurve = new THREE.SplineCurve([
+          new THREE.Vector2(-11.5, 12.6),
+          new THREE.Vector2(-7.2, 13.7),
+          new THREE.Vector2(-1.5, 14.35),
+          new THREE.Vector2(4.5, 13.7),
+          new THREE.Vector2(8.8, 12.1),
+          new THREE.Vector2(11.2, 9.8),
+          new THREE.Vector2(12.0, 7.6),
+        ]);
+        const poolCurvePts = poolCurve.getPoints(24);
+        const getOutwardNormal = (u: number): { x: number; z: number } => {
+          const tan = poolCurve.getTangent(u);
+          const len = Math.hypot(tan.x, tan.y) || 1;
+          return { x: -tan.y / len, z: tan.x / len };
+        };
+
+        // Sunken tailrace water contained inside the curved pool contour (main basin + back-stream inlet)
+        const tailShape = new THREE.Shape();
+        tailShape.moveTo(-11.5, -7.42);
+        tailShape.lineTo(12.0, -7.42);
+        for (let i = poolCurvePts.length - 1; i >= 0; i--) {
+          tailShape.lineTo(poolCurvePts[i].x, -poolCurvePts[i].y);
+        }
+        tailShape.closePath();
+
+        const tailWater = new THREE.Mesh(new THREE.ShapeGeometry(tailShape), featureWaterMat);
         tailWater.rotation.x = -Math.PI / 2;
-        tailWater.position.set(0.325, walkY - 1.15, 10.875);
+        tailWater.position.set(0, walkY - 1.15, 0);
         tailWater.receiveShadow = true;
         playnesWalkGroup.add(tailWater);
 
@@ -1058,61 +1083,92 @@ export function buildBuildings(
         inletWater.receiveShadow = true;
         playnesWalkGroup.add(inletWater);
 
-        // Black iron railings along the left doorway return, Leg 1, Leg 2, and west roadway edge
-        const addRailingSegment = (x0: number, z0: number, x1: number, z1: number, stepM: number) => {
+        // Black iron railings along the left doorway return, Leg 1, patio front edge, and curved pool perimeter
+        const railPostGeom = new THREE.BoxGeometry(0.045, 0.98, 0.045);
+        const addRailingSegment = (
+          x0: number,
+          z0: number,
+          x1: number,
+          z1: number,
+          stepM: number,
+          skipStartPost = false
+        ) => {
           const dx = x1 - x0;
           const dz = z1 - z0;
           const len = Math.hypot(dx, dz);
           const cx = (x0 + x1) * 0.5;
           const cz = (z0 + z1) * 0.5;
-          const isX = Math.abs(dx) >= Math.abs(dz);
+          const yaw = Math.atan2(dx, dz);
 
-          const topBar = new THREE.Mesh(
-            new THREE.BoxGeometry(isX ? len : 0.04, 0.04, isX ? 0.04 : len),
-            ironMat
-          );
+          const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, len), ironMat);
           topBar.position.set(cx, walkY + 0.95, cz);
+          topBar.rotation.y = yaw;
           playnesWalkGroup.add(topBar);
 
-          const midBar = new THREE.Mesh(
-            new THREE.BoxGeometry(isX ? len : 0.03, 0.03, isX ? 0.03 : len),
-            ironMat
-          );
+          const midBar = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, len), ironMat);
           midBar.position.set(cx, walkY + 0.55, cz);
+          midBar.rotation.y = yaw;
           playnesWalkGroup.add(midBar);
 
           const count = Math.max(1, Math.round(len / stepM));
-          const postGeom = new THREE.BoxGeometry(0.045, 0.98, 0.045);
-          for (let i = 0; i <= count; i++) {
+          for (let i = skipStartPost ? 1 : 0; i <= count; i++) {
             const t = i / count;
-            const post = new THREE.Mesh(postGeom, ironMat);
+            const post = new THREE.Mesh(railPostGeom, ironMat);
             post.position.set(x0 + dx * t, walkY + 0.49, z0 + dz * t);
             playnesWalkGroup.add(post);
           }
         };
 
         addRailingSegment(-4.2, 5.1, -4.2, 7.45, 1.2); // Left-end return beside doorway
-        addRailingSegment(-4.2, 7.42, 12.15, 7.42, 1.8); // Leg 1 outer walkway railing
-        addRailingSegment(12.15, 7.42, 12.15, 14.38, 1.75); // Leg 2 corner-to-roadway railing
-        addRailingSegment(-14.5, 14.35, 12.15, 14.35, 1.9); // West roadway bridge railing
+        addRailingSegment(-4.2, 7.42, 12.0, 7.42, 1.8); // Leg 1 outer walkway railing
+        addRailingSegment(-14.5, 12.58, -11.5, 12.6, 1.5); // Patio south edge railing
+        for (let i = 0; i < poolCurvePts.length - 1; i++) {
+          const a = poolCurvePts[i];
+          const b = poolCurvePts[i + 1];
+          addRailingSegment(a.x, a.y, b.x, b.y, 1.8, i > 0);
+        }
 
-        // Kerbed flowerbed hugging the roadway side of the Playnes water-feature railing
+        // Kerbed flowerbed, shrubs, and heritage street lamp (at blue X) following the curved pool contour
         {
-          const addBedKerb = (kx: number, kz: number, kLenX: number, kLenZ: number) => {
-            const kerb = new THREE.Mesh(new THREE.BoxGeometry(kLenX, 0.63, kLenZ), stoneMat);
-            kerb.position.set(kx, walkY - 0.135, kz);
-            kerb.receiveShadow = true;
-            playnesWalkGroup.add(kerb);
-          };
-          addBedKerb(-0.325, 15.85, 25.15, 0.22); // Front roadway kerb
-          addBedKerb(-12.8, 15.115, 0.22, 1.47); // West/left return kerb
-          addBedKerb(12.15, 15.115, 0.22, 1.47); // East/right return kerb
-
+          const bedSamples = 20;
           const bedSoilMat = new THREE.MeshStandardMaterial({ color: 0x342a21, roughness: 0.96 });
-          const bedSoil = new THREE.Mesh(new THREE.BoxGeometry(24.8, 0.22, 1.38), bedSoilMat);
-          bedSoil.position.set(-0.325, walkY + 0.02, 15.10);
-          bedSoil.receiveShadow = true;
-          playnesWalkGroup.add(bedSoil);
+          const innerPts: { x: number; z: number }[] = [];
+          const outerPts: { x: number; z: number }[] = [];
+          const midPts: { x: number; z: number }[] = [];
+          for (let i = 0; i <= bedSamples; i++) {
+            const u = i / bedSamples;
+            const pt = poolCurve.getPoint(u);
+            const n = getOutwardNormal(u);
+            innerPts.push({ x: pt.x + n.x * 0.14, z: pt.y + n.z * 0.14 });
+            midPts.push({ x: pt.x + n.x * 0.78, z: pt.y + n.z * 0.78 });
+            outerPts.push({ x: pt.x + n.x * 1.44, z: pt.y + n.z * 1.44 });
+          }
+
+          const addBedSegment = (
+            a: { x: number; z: number },
+            b: { x: number; z: number },
+            width: number,
+            height: number,
+            yCenter: number,
+            mat: THREE.Material
+          ) => {
+            const dx = b.x - a.x;
+            const dz = b.z - a.z;
+            const len = Math.hypot(dx, dz) + 0.08;
+            const seg = new THREE.Mesh(new THREE.BoxGeometry(width, height, len), mat);
+            seg.position.set((a.x + b.x) * 0.5, yCenter, (a.z + b.z) * 0.5);
+            seg.rotation.y = Math.atan2(dx, dz);
+            seg.receiveShadow = true;
+            playnesWalkGroup.add(seg);
+          };
+
+          for (let i = 0; i < bedSamples; i++) {
+            addBedSegment(outerPts[i], outerPts[i + 1], 0.22, 0.63, walkY - 0.135, stoneMat);
+            addBedSegment(midPts[i], midPts[i + 1], 1.24, 0.22, walkY + 0.02, bedSoilMat);
+          }
+          // Short return kerbs at the patio end and courtyard end of the curved bed
+          addBedSegment(innerPts[0], outerPts[0], 0.22, 0.63, walkY - 0.135, stoneMat);
+          addBedSegment(innerPts[bedSamples], outerPts[bedSamples], 0.22, 0.63, walkY - 0.135, stoneMat);
 
           const bedShrubGeom = new THREE.DodecahedronGeometry(1, 0);
           const bedShrubMats = [
@@ -1120,33 +1176,25 @@ export function buildBuildings(
             new THREE.MeshStandardMaterial({ color: 0x445a3a, roughness: 0.9 }), // Sage herb green
             new THREE.MeshStandardMaterial({ color: 0x7a4b2d, roughness: 0.88 }), // Warm russet twigs
           ];
-          const bedShrubs: [number, number, number, number, number][] = [
-            [-11.9, 15.14, 0.62, 0.72, 0],
-            [-10.8, 14.98, 0.56, 0.66, 2],
-            [-9.5, 15.18, 0.36, 0.38, 1],
-            [-8.0, 15.02, 0.42, 0.46, 0],
-            [-6.4, 15.15, 0.38, 0.40, 1],
-            [-4.8, 15.05, 0.48, 0.54, 2],
-            [-3.2, 15.20, 0.34, 0.36, 1],
-            [-1.5, 15.04, 0.50, 0.58, 2],
-            [0.2, 15.16, 0.38, 0.42, 0],
-            [1.9, 14.96, 0.40, 0.42, 1],
-            [3.6, 15.18, 0.36, 0.38, 0],
-            [5.4, 15.02, 0.46, 0.52, 2],
-            [7.2, 15.14, 0.38, 0.40, 1],
-            [9.1, 15.00, 0.44, 0.48, 0],
-            [10.9, 15.12, 0.52, 0.58, 2],
-          ];
-          for (const [sx, sz, rad, hScale, mIdx] of bedShrubs) {
+          for (let idx = 0; idx < 14; idx++) {
+            const u = 0.05 + (idx / 13) * 0.90;
+            const pt = poolCurve.getPoint(u);
+            const n = getOutwardNormal(u);
+            const off = 0.78 + ((idx % 3) - 1) * 0.12;
+            const sx = pt.x + n.x * off;
+            const sz = pt.y + n.z * off;
+            const rad = 0.36 + ((idx * 37) % 10) * 0.022;
+            const hScale = 0.38 + ((idx * 53) % 10) * 0.028;
+            const mIdx = idx % 3;
             for (const [ox, oz, sMul] of [
               [0, 0, 1.0],
-              [-rad * 0.42, rad * 0.16, 0.68],
-              [rad * 0.38, -rad * 0.14, 0.65],
+              [-rad * 0.40, rad * 0.15, 0.68],
+              [rad * 0.36, -rad * 0.14, 0.64],
             ]) {
               const shrub = new THREE.Mesh(bedShrubGeom, bedShrubMats[mIdx]);
               shrub.position.set(sx + ox, walkY + 0.10 + hScale * 0.42 * sMul, sz + oz);
               shrub.scale.set(rad * sMul, hScale * sMul, rad * sMul);
-              shrub.rotation.y = (sx + ox) * 1.1;
+              shrub.rotation.y = (idx + 1) * 1.1;
               shrub.receiveShadow = true;
               playnesWalkGroup.add(shrub);
             }
@@ -1159,28 +1207,26 @@ export function buildBuildings(
             new THREE.MeshStandardMaterial({ color: 0x9c7ec4, roughness: 0.75 }),
             new THREE.MeshStandardMaterial({ color: 0xc43c44, roughness: 0.75 }),
           ];
-          const bedFlowers: [number, number, number][] = [
-            [-9.2, 15.02, 2],
-            [-7.4, 15.22, 0],
-            [-5.6, 14.98, 1],
-            [-3.9, 15.14, 2],
-            [-2.2, 15.24, 3],
-            [-0.4, 15.00, 0],
-            [1.3, 15.20, 1],
-            [3.0, 14.98, 2],
-            [4.7, 15.22, 3],
-            [6.5, 14.96, 1],
-            [8.3, 15.18, 0],
-            [10.1, 14.98, 2],
-          ];
-          for (const [fx, fz, fmIdx] of bedFlowers) {
-            const bloom = new THREE.Mesh(bedFlowerGeom, bedFlowerMats[fmIdx]);
-            bloom.position.set(fx, walkY + 0.24, fz);
+          for (let idx = 0; idx < 12; idx++) {
+            const u = 0.08 + (idx / 11) * 0.84;
+            const pt = poolCurve.getPoint(u);
+            const n = getOutwardNormal(u);
+            const off = 0.78 + (idx % 2 === 0 ? 0.14 : -0.14);
+            const bloom = new THREE.Mesh(bedFlowerGeom, bedFlowerMats[idx % bedFlowerMats.length]);
+            bloom.position.set(pt.x + n.x * off, walkY + 0.24, pt.y + n.z * off);
             playnesWalkGroup.add(bloom);
           }
 
-          // Old-fashioned black cast-iron street lamp rising from the NW end of the flowerbed
-          addHeritageStreetLamp(playnesWalkGroup, -11.4, walkY + 0.05, 15.05);
+          // Heritage black cast-iron street lamp at the blue X position along the curved flowerbed
+          const lampU = 0.62;
+          const lampBasePt = poolCurve.getPoint(lampU);
+          const lampNorm = getOutwardNormal(lampU);
+          addHeritageStreetLamp(
+            playnesWalkGroup,
+            lampBasePt.x + lampNorm.x * 0.78,
+            walkY + 0.05,
+            lampBasePt.y + lampNorm.z * 0.78
+          );
         }
 
         wgNorthMain.add(playnesWalkGroup);

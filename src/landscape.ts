@@ -435,8 +435,8 @@ export function buildLandscape(
 
         float sampleRipple(vec2 worldXZ) {
           vec2 p = worldXZ * 0.48;
-          vec2 driftA = vec2(uTime * 0.14, -uTime * (0.09 + uFlowSpeed * 0.55));
-          vec2 driftB = vec2(-uTime * 0.11, uTime * (0.12 - uFlowSpeed * 0.32));
+          vec2 driftA = vec2(uTime * (0.05 + uFlowSpeed * 0.24), uTime * (0.09 + uFlowSpeed * 0.55));
+          vec2 driftB = vec2(uTime * (-0.04 + uFlowSpeed * 0.14), uTime * (-0.06 + uFlowSpeed * 0.32));
           float h1 = waterFbm(p + driftA);
           float h2 = waterFbm(p * 1.65 + driftB);
           return h1 * 0.6 + h2 * 0.4;
@@ -453,7 +453,7 @@ export function buildLandscape(
           vec3 viewDir = normalize(cameraPosition - vWorldPos);
           float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.6);
 
-          float depthSwirl = waterFbm(vWorldPos.xz * 0.085 + vec2(uTime * 0.015, -uTime * 0.012));
+          float depthSwirl = waterFbm(vWorldPos.xz * 0.085 + vec2(uTime * 0.015, uTime * 0.012));
           float shallowMix = 0.16 + depthSwirl * 0.32;
           vec3 baseCol = mix(uDeepColor, uShallowColor, shallowMix);
           vec3 skyRef = mix(uSkyColor, uFogColor, clamp(uMuteFactor * 0.72, 0.0, 0.8));

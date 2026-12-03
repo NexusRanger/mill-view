@@ -1482,8 +1482,8 @@ export function buildBuildings(
             new THREE.Vector2(1.90, 5.65),
             new THREE.Vector2(0.70, 6.45),
             new THREE.Vector2(-0.70, 7.10),
-            new THREE.Vector2(-1.85, 7.45),
-            new THREE.Vector2(-2.85, 7.30),
+            new THREE.Vector2(-1.85, 7.42),
+            new THREE.Vector2(-2.85, 7.42),
           ]);
           const midPoolPts = midPoolCurve.getPoints(22);
 
@@ -1514,30 +1514,31 @@ export function buildBuildings(
           terraceShape.lineTo(2.85, -0.15);
           terraceShape.lineTo(2.85, -basinDepth);
           terraceShape.lineTo(-2.85, -basinDepth);
-          terraceShape.lineTo(-2.85, -7.30);
+          terraceShape.lineTo(-2.85, -7.42);
           for (let i = midPoolPts.length - 1; i >= 0; i--) {
             terraceShape.lineTo(midPoolPts[i].x, -midPoolPts[i].y);
           }
           terraceShape.closePath();
-          const terraceDeck = new THREE.Mesh(new THREE.ShapeGeometry(terraceShape), playnesPavingMat);
+          const terraceDeck = new THREE.Mesh(new THREE.ShapeGeometry(terraceShape), courtyardGravelMat);
           terraceDeck.rotation.x = -Math.PI / 2;
-          terraceDeck.position.set(0, 0.01, 0);
+          terraceDeck.position.set(0, 0.02, 0);
           terraceDeck.receiveShadow = true;
           basinGroup.add(terraceDeck);
 
           // Helper to test whether (px, pz) lies inside the curved pool contour
           const inPoolContour = (px: number, pz: number) => {
             if (px < -2.7 || pz < 0.25 || pz > 7.35) return false;
+            let bestMaxX = -99;
             for (let i = 0; i < midPoolPts.length - 1; i++) {
               const a = midPoolPts[i];
               const b = midPoolPts[i + 1];
               if ((a.y <= pz && b.y >= pz) || (b.y <= pz && a.y >= pz)) {
                 const f = Math.abs(b.y - a.y) < 0.001 ? 0 : (pz - a.y) / (b.y - a.y);
                 const maxX = a.x + (b.x - a.x) * f;
-                return px < maxX - 0.22;
+                if (maxX > bestMaxX) bestMaxX = maxX;
               }
             }
-            return false;
+            return px < bestMaxX - 0.22;
           };
 
           // Dense marsh weeds, rushes & low sedge tussocks (kept inside the curved pool contour)
@@ -1598,16 +1599,24 @@ export function buildBuildings(
           addReedBatch(weedGreenMat, 220, 100);
           addReedBatch(weedRussetMat, 140, 1000);
 
-          // Low roadway-grey kerb & shrubs following the yellow pool contour
+          // Vertical retaining wall + low roadway-grey kerb & shrubs following the yellow pool contour
           for (let i = 0; i < midPoolPts.length - 1; i++) {
             const a = midPoolPts[i];
             const b = midPoolPts[i + 1];
             const dx = b.x - a.x;
             const dz = b.y - a.y;
             const len = Math.hypot(dx, dz) + 0.06;
-            const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, len), playnesPavingMat);
-            kerb.position.set((a.x + b.x) * 0.5, 0.05, (a.y + b.y) * 0.5);
-            kerb.rotation.y = Math.atan2(dx, dz);
+            const yaw = Math.atan2(dx, dz);
+
+            const innerWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.52, len), stoneMat);
+            innerWall.position.set((a.x + b.x) * 0.5, -0.74, (a.y + b.y) * 0.5);
+            innerWall.rotation.y = yaw;
+            innerWall.receiveShadow = true;
+            basinGroup.add(innerWall);
+
+            const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, len), playnesPavingMat);
+            kerb.position.set((a.x + b.x) * 0.5, 0.07, (a.y + b.y) * 0.5);
+            kerb.rotation.y = yaw;
             kerb.receiveShadow = true;
             basinGroup.add(kerb);
           }
@@ -1641,10 +1650,10 @@ export function buildBuildings(
           // Wooden bench tucked in the SE corner (blue rectangle) facing NW across the pool
           {
             const benchGroup = new THREE.Group();
-            benchGroup.position.set(1.55, 0.02, 6.72);
-            benchGroup.rotation.y = -Math.PI * 0.19;
+            benchGroup.position.set(1.38, 0.02, 6.48);
+            benchGroup.rotation.y = -Math.PI * 0.24;
 
-            const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c5634, roughness: 0.82 });
+            const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6e42, roughness: 0.80 });
             // Two dark end leg frames
             for (const lx of [-0.72, 0.72]) {
               const legFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.50), ironMat);

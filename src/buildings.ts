@@ -1470,26 +1470,74 @@ export function buildBuildings(
           const basinGroup = new THREE.Group();
           basinGroup.position.set(-1.2, midGroundY, midFrontZ - 0.02);
 
-          const poolWater = new THREE.Mesh(
-            new THREE.PlaneGeometry(5.45, basinDepth - 0.25),
-            featureWaterMat
-          );
+          // Curved yellow contour of the Middlemoor pool from top-right near door path to bottom-left wing
+          const midPoolCurve = new THREE.SplineCurve([
+            new THREE.Vector2(1.65, 0.15),
+            new THREE.Vector2(2.35, 1.35),
+            new THREE.Vector2(2.45, 3.05),
+            new THREE.Vector2(2.50, 4.65),
+            new THREE.Vector2(1.90, 5.65),
+            new THREE.Vector2(0.70, 6.45),
+            new THREE.Vector2(-0.70, 7.10),
+            new THREE.Vector2(-1.85, 7.45),
+            new THREE.Vector2(-2.85, 7.30),
+          ]);
+          const midPoolPts = midPoolCurve.getPoints(22);
+
+          const poolShape = new THREE.Shape();
+          poolShape.moveTo(-2.85, -0.15);
+          poolShape.lineTo(1.65, -0.15);
+          for (const p of midPoolPts) {
+            poolShape.lineTo(p.x, -p.y);
+          }
+          poolShape.closePath();
+
+          const poolWater = new THREE.Mesh(new THREE.ShapeGeometry(poolShape), featureWaterMat);
           poolWater.rotation.x = -Math.PI / 2;
-          poolWater.position.set(0, -1.35, basinDepth * 0.5);
+          poolWater.position.set(0, -1.35, 0);
           poolWater.receiveShadow = true;
           basinGroup.add(poolWater);
 
           // Dark submerged silt bed below the sunken water
           const siltBedMat = new THREE.MeshStandardMaterial({ color: 0x161b18, roughness: 0.95 });
-          const siltBed = new THREE.Mesh(
-            new THREE.PlaneGeometry(5.65, basinDepth - 0.1),
-            siltBedMat
-          );
+          const siltBed = new THREE.Mesh(new THREE.ShapeGeometry(poolShape), siltBedMat);
           siltBed.rotation.x = -Math.PI / 2;
-          siltBed.position.set(0, -1.48, basinDepth * 0.5);
+          siltBed.position.set(0, -1.48, 0);
           basinGroup.add(siltBed);
 
-          // Dense marsh weeds, rushes & low sedge tussocks (more weed than water, leaving natural blue pockets)
+          // Solid terrace/gravel deck outside the curved pool (supports the wooden bench in the SE corner)
+          const terraceShape = new THREE.Shape();
+          terraceShape.moveTo(1.65, -0.15);
+          terraceShape.lineTo(2.85, -0.15);
+          terraceShape.lineTo(2.85, -basinDepth);
+          terraceShape.lineTo(-2.85, -basinDepth);
+          terraceShape.lineTo(-2.85, -7.30);
+          for (let i = midPoolPts.length - 1; i >= 0; i--) {
+            terraceShape.lineTo(midPoolPts[i].x, -midPoolPts[i].y);
+          }
+          terraceShape.closePath();
+          const terraceDeck = new THREE.Mesh(new THREE.ShapeGeometry(terraceShape), playnesPavingMat);
+          terraceDeck.rotation.x = -Math.PI / 2;
+          terraceDeck.position.set(0, 0.01, 0);
+          terraceDeck.receiveShadow = true;
+          basinGroup.add(terraceDeck);
+
+          // Helper to test whether (px, pz) lies inside the curved pool contour
+          const inPoolContour = (px: number, pz: number) => {
+            if (px < -2.7 || pz < 0.25 || pz > 7.35) return false;
+            for (let i = 0; i < midPoolPts.length - 1; i++) {
+              const a = midPoolPts[i];
+              const b = midPoolPts[i + 1];
+              if ((a.y <= pz && b.y >= pz) || (b.y <= pz && a.y >= pz)) {
+                const f = Math.abs(b.y - a.y) < 0.001 ? 0 : (pz - a.y) / (b.y - a.y);
+                const maxX = a.x + (b.x - a.x) * f;
+                return px < maxX - 0.22;
+              }
+            }
+            return false;
+          };
+
+          // Dense marsh weeds, rushes & low sedge tussocks (kept inside the curved pool contour)
           const weedRand = (seed: number) => {
             const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
             return v - Math.floor(v);
@@ -1501,14 +1549,14 @@ export function buildBuildings(
 
           const weedPadMat = new THREE.MeshStandardMaterial({ color: 0x2f3e24, roughness: 0.92 });
           const padGeom = new THREE.SphereGeometry(0.42, 8, 6);
-          const padCount = 36;
+          const padCount = 34;
           const padMesh = new THREE.InstancedMesh(padGeom, weedPadMat, padCount);
           const weedDummy = new THREE.Object3D();
           let placedPads = 0;
-          for (let s = 1; s < 300 && placedPads < padCount; s++) {
-            const px = -2.35 + weedRand(s * 3.1) * 4.7;
-            const pz = 0.55 + weedRand(s * 5.7) * (basinDepth - 1.1);
-            if (inOpenPocket(px, pz)) continue;
+          for (let s = 1; s < 400 && placedPads < padCount; s++) {
+            const px = -2.55 + weedRand(s * 3.1) * 4.8;
+            const pz = 0.45 + weedRand(s * 5.7) * (basinDepth - 0.9);
+            if (!inPoolContour(px, pz) || inOpenPocket(px, pz)) continue;
             const sc = 0.8 + weedRand(s * 7.3) * 0.65;
             weedDummy.position.set(px, -1.32, pz);
             weedDummy.rotation.set(0, weedRand(s * 9.1) * Math.PI, 0);
@@ -1526,11 +1574,11 @@ export function buildBuildings(
           const addReedBatch = (mat: THREE.MeshStandardMaterial, count: number, seedBase: number) => {
             const mesh = new THREE.InstancedMesh(reedGeom, mat, count);
             let placed = 0;
-            for (let s = 1; s < count * 5 && placed < count; s++) {
+            for (let s = 1; s < count * 6 && placed < count; s++) {
               const idx = seedBase + s;
-              const px = -2.55 + weedRand(idx * 2.3) * 5.1;
+              const px = -2.65 + weedRand(idx * 2.3) * 5.0;
               const pz = 0.35 + weedRand(idx * 4.1) * (basinDepth - 0.7);
-              if (inOpenPocket(px, pz)) continue;
+              if (!inPoolContour(px, pz) || inOpenPocket(px, pz)) continue;
               const h = 0.45 + weedRand(idx * 6.7) * 0.85;
               const leanA = weedRand(idx * 8.9) * Math.PI * 2;
               const leanT = 0.08 + weedRand(idx * 10.3) * 0.28;
@@ -1544,8 +1592,88 @@ export function buildBuildings(
             mesh.instanceMatrix.needsUpdate = true;
             basinGroup.add(mesh);
           };
-          addReedBatch(weedGreenMat, 260, 100);
-          addReedBatch(weedRussetMat, 160, 1000);
+          addReedBatch(weedGreenMat, 220, 100);
+          addReedBatch(weedRussetMat, 140, 1000);
+
+          // Low roadway-grey kerb & shrubs following the yellow pool contour
+          for (let i = 0; i < midPoolPts.length - 1; i++) {
+            const a = midPoolPts[i];
+            const b = midPoolPts[i + 1];
+            const dx = b.x - a.x;
+            const dz = b.y - a.y;
+            const len = Math.hypot(dx, dz) + 0.06;
+            const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, len), playnesPavingMat);
+            kerb.position.set((a.x + b.x) * 0.5, 0.05, (a.y + b.y) * 0.5);
+            kerb.rotation.y = Math.atan2(dx, dz);
+            kerb.receiveShadow = true;
+            basinGroup.add(kerb);
+          }
+
+          const borderShrubGeom = new THREE.DodecahedronGeometry(1, 0);
+          const borderShrubMats = [
+            new THREE.MeshStandardMaterial({ color: 0x284028, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0x445a3a, roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ color: 0x6f482b, roughness: 0.88 }),
+          ];
+          for (let idx = 0; idx < 11; idx++) {
+            const u = 0.05 + (idx / 10) * 0.90;
+            const pt = midPoolCurve.getPoint(u);
+            const tan = midPoolCurve.getTangent(u);
+            const tLen = Math.hypot(tan.x, tan.y) || 1;
+            // Outward normal (toward +X / +Z terrace)
+            const nx = tan.y / tLen;
+            const nz = -tan.x / tLen;
+            const sx = pt.x + nx * 0.22;
+            const sz = pt.y + nz * 0.22;
+            const rad = 0.24 + ((idx * 37) % 10) * 0.015;
+            const hScale = 0.26 + ((idx * 43) % 10) * 0.018;
+            const shrub = new THREE.Mesh(borderShrubGeom, borderShrubMats[idx % 3]);
+            shrub.position.set(sx, 0.12 + hScale * 0.42, sz);
+            shrub.scale.set(rad, hScale, rad);
+            shrub.rotation.y = idx * 1.1;
+            shrub.receiveShadow = true;
+            basinGroup.add(shrub);
+          }
+
+          // Wooden bench tucked in the SE corner (blue rectangle) facing NW across the pool
+          {
+            const benchGroup = new THREE.Group();
+            benchGroup.position.set(1.55, 0.02, 6.72);
+            benchGroup.rotation.y = -Math.PI * 0.19;
+
+            const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c5634, roughness: 0.82 });
+            // Two dark end leg frames
+            for (const lx of [-0.72, 0.72]) {
+              const legFrame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.44, 0.50), ironMat);
+              legFrame.position.set(lx, 0.22, 0);
+              legFrame.castShadow = true;
+              benchGroup.add(legFrame);
+
+              const backPost = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.06), ironMat);
+              backPost.position.set(lx, 0.64, 0.22);
+              backPost.rotation.x = 0.12;
+              benchGroup.add(backPost);
+            }
+            // Seat & backrest timber slats
+            for (const sz of [-0.14, 0.0, 0.14]) {
+              const slat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.045, 0.11), benchWoodMat);
+              slat.position.set(0, 0.45, sz);
+              slat.castShadow = true;
+              benchGroup.add(slat);
+            }
+            for (const [sy, sz] of [
+              [0.62, 0.21],
+              [0.74, 0.23],
+              [0.86, 0.25],
+            ]) {
+              const backSlat = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 0.04), benchWoodMat);
+              backSlat.position.set(0, sy, sz);
+              backSlat.rotation.x = 0.12;
+              backSlat.castShadow = true;
+              benchGroup.add(backSlat);
+            }
+            basinGroup.add(benchGroup);
+          }
 
           // Solid stone basin retaining walls extending into terrain
           const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.85, 2.1, 0.28), stoneMat);

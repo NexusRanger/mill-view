@@ -574,7 +574,6 @@ export function createUI(
         }
       });
       castContext = ctx;
-      castBtn.title = `Cast to TV (App ${CAST_APP_ID})`;
     };
 
     if (cw.cast?.framework || cw.__gCastReady) {

@@ -1465,6 +1465,156 @@ export function buildBuildings(
         }
       }
 
+      // Coopers Mill front walkway, double-walled raised flowerbed & single-width entrance wall
+      {
+        const [cx, cz] = uvToXZ(31.3, -5.2);
+        const walkY = sampleY(cx, cz) - mainBaseY;
+        const coopersGardenGroup = new THREE.Group();
+
+        // Paved stone walkway: entrance path from roadway to Coopers door, plus north branch past Doors 11 & 12
+        const enterPath = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.14, 6.0), playnesPavingMat);
+        enterPath.position.set(1.825, walkY - 0.03, 8.10);
+        enterPath.receiveShadow = true;
+        coopersGardenGroup.add(enterPath);
+
+        const leftPath = new THREE.Mesh(new THREE.BoxGeometry(17.05, 0.14, 1.85), playnesPavingMat);
+        leftPath.position.set(-8.375, walkY - 0.03, 6.025);
+        leftPath.receiveShadow = true;
+        coopersGardenGroup.add(leftPath);
+
+        const addCopedWall = (x: number, z: number, lenX: number, lenZ: number) => {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(lenX, 1.22, lenZ), stoneMat);
+          wall.position.set(x, walkY + 0.01, z);
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          coopersGardenGroup.add(wall);
+
+          const coping = new THREE.Mesh(
+            new THREE.BoxGeometry(lenX + 0.06, 0.08, lenZ + 0.06),
+            stoneMat
+          );
+          coping.position.set(x, walkY + 0.65, z);
+          coping.receiveShadow = true;
+          coopersGardenGroup.add(coping);
+        };
+
+        // Double-walled raised Cotswold stone flowerbed (lx = -16.90..+0.15, z = 6.95..8.65)
+        addCopedWall(-8.375, 7.09, 17.05, 0.28); // Inner wall facing walkway
+        addCopedWall(-8.375, 8.51, 17.05, 0.28); // Outer wall facing parking/roadway
+        addCopedWall(-16.76, 7.80, 0.28, 1.70); // North end wall against Middlemoor
+        addCopedWall(0.01, 7.80, 0.28, 1.70);   // South end wall beside entrance path
+
+        const soilMat = new THREE.MeshStandardMaterial({ color: 0x342a21, roughness: 0.96 });
+        const soilBed = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.56, 1.16), soilMat);
+        soilBed.position.set(-8.375, walkY + 0.28, 7.80);
+        soilBed.receiveShadow = true;
+        coopersGardenGroup.add(soilBed);
+
+        // Shrubs and flowers inside the raised flowerbed
+        const shrubGeom = new THREE.DodecahedronGeometry(1, 0);
+        const shrubMats = [
+          new THREE.MeshStandardMaterial({ color: 0x284028, roughness: 0.9 }), // Dark evergreen
+          new THREE.MeshStandardMaterial({ color: 0x445a3a, roughness: 0.9 }), // Sage green
+          new THREE.MeshStandardMaterial({ color: 0x7d4c2c, roughness: 0.88 }), // Warm russet foliage
+        ];
+
+        // Large rounded dark-evergreen bush at the north/Middlemoor end (matching Photo 3)
+        for (const [ox, oy, oz, rx, ry, rz] of [
+          [0, 0.88, 0, 0.92, 0.92, 0.90],
+          [-0.42, 0.72, 0.18, 0.68, 0.65, 0.68],
+          [0.45, 0.75, -0.15, 0.70, 0.68, 0.66],
+          [0.05, 1.25, 0.05, 0.62, 0.58, 0.60],
+        ]) {
+          const lobe = new THREE.Mesh(shrubGeom, shrubMats[0]);
+          lobe.position.set(-15.4 + ox, walkY + 0.52 + oy, 7.80 + oz);
+          lobe.scale.set(rx, ry, rz);
+          lobe.castShadow = true;
+          lobe.receiveShadow = true;
+          coopersGardenGroup.add(lobe);
+        }
+
+        const shrubSpecs: [number, number, number, number, number][] = [
+          [-13.4, 7.72, 0.52, 0.58, 1],
+          [-11.5, 7.90, 0.48, 0.52, 0],
+          [-9.6, 7.74, 0.56, 0.62, 2],
+          [-7.7, 7.88, 0.44, 0.48, 1],
+          [-5.8, 7.75, 0.54, 0.60, 0],
+          [-3.9, 7.92, 0.46, 0.50, 1],
+          [-2.0, 7.76, 0.58, 0.68, 2],
+          [-0.7, 7.86, 0.42, 0.46, 1],
+        ];
+        for (const [sx, sz, rad, hScale, matIdx] of shrubSpecs) {
+          for (const [ox, oz, sMul] of [
+            [0, 0, 1.0],
+            [-rad * 0.45, rad * 0.22, 0.72],
+            [rad * 0.42, -rad * 0.18, 0.68],
+          ]) {
+            const tuft = new THREE.Mesh(shrubGeom, shrubMats[matIdx]);
+            tuft.position.set(sx + ox, walkY + 0.52 + hScale * 0.45 * sMul, sz + oz);
+            tuft.scale.set(rad * sMul, hScale * sMul, rad * sMul);
+            tuft.rotation.y = (sx + ox) * 1.3;
+            tuft.receiveShadow = true;
+            coopersGardenGroup.add(tuft);
+          }
+        }
+
+        const flowerGeom = new THREE.SphereGeometry(0.11, 6, 5);
+        const flowerMats = [
+          new THREE.MeshStandardMaterial({ color: 0xd96b88, roughness: 0.75 }), // Soft pink
+          new THREE.MeshStandardMaterial({ color: 0xe6c24a, roughness: 0.75 }), // Warm yellow
+          new THREE.MeshStandardMaterial({ color: 0x9c7ec4, roughness: 0.75 }), // Lavender
+          new THREE.MeshStandardMaterial({ color: 0xc43c44, roughness: 0.75 }), // Crimson
+        ];
+        const flowerSpots: [number, number, number, number][] = [
+          [-13.1, 0.82, 7.92, 0],
+          [-12.8, 0.76, 7.64, 1],
+          [-11.3, 0.78, 7.56, 2],
+          [-10.9, 0.80, 7.98, 0],
+          [-9.3, 0.84, 7.96, 1],
+          [-8.1, 0.74, 7.58, 3],
+          [-7.4, 0.78, 8.05, 0],
+          [-5.5, 0.82, 7.95, 2],
+          [-4.2, 0.76, 7.62, 1],
+          [-3.5, 0.78, 8.02, 3],
+          [-2.3, 0.84, 7.98, 1],
+          [-1.6, 0.80, 7.58, 0],
+          [-0.9, 0.72, 7.92, 2],
+        ];
+        for (const [fx, fyOff, fz, fMatIdx] of flowerSpots) {
+          const bloom = new THREE.Mesh(flowerGeom, flowerMats[fMatIdx]);
+          bloom.position.set(fx, walkY + fyOff, fz);
+          coopersGardenGroup.add(bloom);
+        }
+
+        // Single-width stone wall extending from south end of flowerbed outward to the roadway
+        addCopedWall(0.01, 9.85, 0.34, 2.50);
+
+        // Two short dark-grey bollard lights along the entrance wall
+        const bPostGeom = new THREE.CylinderGeometry(0.09, 0.10, 0.34, 8);
+        const bGlowGeom = new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8);
+        const bCapGeom = new THREE.SphereGeometry(0.095, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+        for (const bz of [7.55, 10.72]) {
+          const bollard = new THREE.Group();
+          bollard.position.set(0.01, walkY + 0.69, bz);
+
+          const post = new THREE.Mesh(bPostGeom, ironMat);
+          post.position.y = 0.17;
+          bollard.add(post);
+
+          const glow = new THREE.Mesh(bGlowGeom, doorLanternGlassMat);
+          glow.position.y = 0.41;
+          bollard.add(glow);
+
+          const cap = new THREE.Mesh(bCapGeom, ironMat);
+          cap.position.y = 0.47;
+          bollard.add(cap);
+
+          coopersGardenGroup.add(bollard);
+        }
+
+        wgCoopers.add(coopersGardenGroup);
+      }
+
       // 2: Lower 3-Storey Projecting Courtyard Wing beside the big front stone chimney
       const [c2x, c2z] = uvToXZ(-3.92, -9.51);
       const wCourtyard = makeWing(-3.92, -9.51, 9.4, 6.1, angCross, sampleY(c2x, c2z), 8.1, 10.3, 3);

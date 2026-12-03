@@ -355,9 +355,12 @@ export function buildBuildings(
     polygonOffsetUnits: -2,
   });
   const playnesPavingMat = new THREE.MeshStandardMaterial({
-    color: 0x5c5854,
-    roughness: 0.9,
-    metalness: 0.02,
+    color: 0x6b6762,
+    roughness: 0.95,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
   const porchWhiteMat = new THREE.MeshStandardMaterial({
     color: 0xf0eee8,
@@ -906,19 +909,19 @@ export function buildBuildings(
         const playnesWalkGroup = new THREE.Group();
 
         // Leg 1: paved deck & retaining wall along wgNorthMain (lx = -4.2..+14.53, z = 5.10..7.50)
-        const leg1Deck = new THREE.Mesh(new THREE.BoxGeometry(18.73, 0.18, 2.4), playnesPavingMat);
-        leg1Deck.position.set(5.165, walkY - 0.09, 6.3);
+        const leg1Deck = new THREE.Mesh(new THREE.BoxGeometry(18.73, 0.20, 2.4), playnesPavingMat);
+        leg1Deck.position.set(5.165, walkY - 0.08, 6.3);
         leg1Deck.receiveShadow = true;
         playnesWalkGroup.add(leg1Deck);
 
-        const leg1Wall = new THREE.Mesh(new THREE.BoxGeometry(16.35, 2.2, 0.34), stoneMat);
-        leg1Wall.position.set(3.975, walkY - 1.1, 7.36);
+        const leg1Wall = new THREE.Mesh(new THREE.BoxGeometry(16.35, 2.02, 0.34), stoneMat);
+        leg1Wall.position.set(3.975, walkY - 1.19, 7.36);
         leg1Wall.castShadow = true;
         leg1Wall.receiveShadow = true;
         playnesWalkGroup.add(leg1Wall);
 
-        const leftEndWall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.2, 2.4), stoneMat);
-        leftEndWall.position.set(-4.2, walkY - 1.1, 6.3);
+        const leftEndWall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.02, 2.4), stoneMat);
+        leftEndWall.position.set(-4.2, walkY - 1.19, 6.3);
         leftEndWall.castShadow = true;
         leftEndWall.receiveShadow = true;
         playnesWalkGroup.add(leftEndWall);
@@ -942,31 +945,31 @@ export function buildBuildings(
         playnesWalkGroup.add(culvertRing);
 
         // Leg 2: paved deck & retaining wall turning right along wCourtyard's north wall out to the front roadway
-        const leg2Deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.18, 6.91), playnesPavingMat);
-        leg2Deck.position.set(13.33, walkY - 0.09, 10.955);
+        const leg2Deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.20, 6.91), playnesPavingMat);
+        leg2Deck.position.set(13.33, walkY - 0.08, 10.955);
         leg2Deck.receiveShadow = true;
         playnesWalkGroup.add(leg2Deck);
 
-        const leg2Wall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.2, 6.91), stoneMat);
-        leg2Wall.position.set(12.15, walkY - 1.1, 10.955);
+        const leg2Wall = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.02, 6.91), stoneMat);
+        leg2Wall.position.set(12.15, walkY - 1.19, 10.955);
         leg2Wall.castShadow = true;
         leg2Wall.receiveShadow = true;
         playnesWalkGroup.add(leg2Wall);
 
         // Raised stone patio in the NW inner corner (lx = -14.6..-11.5, z = 5.10..12.6)
-        const patioDeck = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.22, 7.5), playnesPavingMat);
-        patioDeck.position.set(-13.05, walkY - 0.11, 8.85);
+        const patioDeck = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.30, 7.5), playnesPavingMat);
+        patioDeck.position.set(-13.05, walkY - 0.07, 8.85);
         patioDeck.receiveShadow = true;
         playnesWalkGroup.add(patioDeck);
 
-        const patioSouthWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.2, 7.5), stoneMat);
-        patioSouthWall.position.set(-11.5, walkY - 1.1, 8.85);
+        const patioSouthWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.0, 7.5), stoneMat);
+        patioSouthWall.position.set(-11.5, walkY - 1.22, 8.85);
         patioSouthWall.castShadow = true;
         patioSouthWall.receiveShadow = true;
         playnesWalkGroup.add(patioSouthWall);
 
-        const patioWestWall = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 0.36), stoneMat);
-        patioWestWall.position.set(-13.05, walkY - 1.1, 12.6);
+        const patioWestWall = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.0, 0.36), stoneMat);
+        patioWestWall.position.set(-13.05, walkY - 1.22, 12.6);
         patioWestWall.castShadow = true;
         patioWestWall.receiveShadow = true;
         playnesWalkGroup.add(patioWestWall);
@@ -2430,7 +2433,7 @@ export function buildBuildings(
       featureWaterMat.color.setHex(0x163854).lerp(new THREE.Color(0x0c1f33), nf);
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
-      playnesPavingMat.color.setHex(0x5c5854).lerp(new THREE.Color(0x3a3e48), nf);
+      playnesPavingMat.color.setHex(0x6b6762).lerp(new THREE.Color(0x3e424c), nf);
       porchWhiteMat.color.setHex(0xf0eee8).lerp(stoneNightTint, nf);
       terracottaMat.color.setHex(0xb56846).lerp(brickRoofNightTint, nf);
       skylightMat.color.setHex(0x263440).lerp(new THREE.Color(0x141b24), nf);

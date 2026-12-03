@@ -1508,11 +1508,12 @@ export function buildBuildings(
           siltBed.position.set(0, -1.48, 0);
           basinGroup.add(siltBed);
 
-          // Solid terrace/gravel deck outside the curved pool (supports the wooden bench in the SE corner)
+          // Solid terrace/gravel deck inside the 45-degree chamfered railing corner
           const terraceShape = new THREE.Shape();
           terraceShape.moveTo(1.65, -0.15);
           terraceShape.lineTo(2.85, -0.15);
-          terraceShape.lineTo(2.85, -basinDepth);
+          terraceShape.lineTo(2.85, -5.81);
+          terraceShape.lineTo(0.95, -basinDepth);
           terraceShape.lineTo(-2.85, -basinDepth);
           terraceShape.lineTo(-2.85, -7.42);
           for (let i = midPoolPts.length - 1; i >= 0; i--) {
@@ -1647,11 +1648,11 @@ export function buildBuildings(
             basinGroup.add(shrub);
           }
 
-          // Wooden bench tucked in the SE corner (blue rectangle) facing NW across the pool
+          // Wooden bench backed against the outside of the 45-degree corner railing, facing SW into the sun
           {
             const benchGroup = new THREE.Group();
-            benchGroup.position.set(1.38, 0.02, 6.48);
-            benchGroup.rotation.y = -Math.PI * 0.24;
+            benchGroup.position.set(2.16, 0.02, 7.02);
+            benchGroup.rotation.y = -Math.PI * 0.75;
 
             const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6e42, roughness: 0.80 });
             // Two dark end leg frames
@@ -1687,49 +1688,62 @@ export function buildBuildings(
             basinGroup.add(benchGroup);
           }
 
-          // Solid stone basin retaining walls extending into terrain
-          const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(5.85, 2.1, 0.28), stoneMat);
-          basinFrontWall.position.set(0, -0.95, basinDepth);
+          // Solid stone basin retaining walls with a 45-degree chamfered SE corner (0.95, 7.71) -> (2.85, 5.81)
+          const chamferLen = Math.hypot(1.90, 1.90);
+          const chamferYaw = Math.atan2(1.90, -1.90);
+
+          const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(3.85, 2.1, 0.28), stoneMat);
+          basinFrontWall.position.set(-0.95, -0.95, basinDepth);
           basinFrontWall.castShadow = true;
           basinFrontWall.receiveShadow = true;
           basinGroup.add(basinFrontWall);
 
-          const basinSideWall = new THREE.Mesh(
-            new THREE.BoxGeometry(0.28, 2.1, basinDepth + 0.05),
-            stoneMat
-          );
-          basinSideWall.position.set(2.85, -0.95, basinDepth * 0.5);
+          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 5.85), stoneMat);
+          basinSideWall.position.set(2.85, -0.95, 2.905);
           basinSideWall.castShadow = true;
           basinSideWall.receiveShadow = true;
           basinGroup.add(basinSideWall);
 
-          // Black iron railings seated atop the coping along the front (z = basinDepth) and returning left of the door (x = +2.85)
-          const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(5.75, 0.04, 0.04), ironMat);
-          railTopFront.position.set(0, 1.08, basinDepth);
+          const basinChamferWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, chamferLen + 0.14), stoneMat);
+          basinChamferWall.position.set(1.90, -0.95, 6.76);
+          basinChamferWall.rotation.y = chamferYaw;
+          basinChamferWall.castShadow = true;
+          basinChamferWall.receiveShadow = true;
+          basinGroup.add(basinChamferWall);
+
+          // Black iron railings along front, 45-degree chamfered corner, and door-path side
+          const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.04, 0.04), ironMat);
+          railTopFront.position.set(-0.95, 1.08, basinDepth);
           basinGroup.add(railTopFront);
-          const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(5.75, 0.03, 0.03), ironMat);
-          railMidFront.position.set(0, 0.60, basinDepth);
+          const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.03, 0.03), ironMat);
+          railMidFront.position.set(-0.95, 0.60, basinDepth);
           basinGroup.add(railMidFront);
           const postGeom = new THREE.BoxGeometry(0.045, 1.02, 0.045);
-          for (let px = -2.85; px <= 2.86; px += 1.425) {
+          for (const px of [-2.85, -1.58, -0.32, 0.95]) {
             const post = new THREE.Mesh(postGeom, ironMat);
             post.position.set(px, 0.60, basinDepth);
             basinGroup.add(post);
           }
 
-          const railTopSide = new THREE.Mesh(
-            new THREE.BoxGeometry(0.04, 0.04, basinDepth),
-            ironMat
-          );
-          railTopSide.position.set(2.85, 1.08, basinDepth * 0.5);
+          const railTopChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, chamferLen), ironMat);
+          railTopChamfer.position.set(1.90, 1.08, 6.76);
+          railTopChamfer.rotation.y = chamferYaw;
+          basinGroup.add(railTopChamfer);
+          const railMidChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, chamferLen), ironMat);
+          railMidChamfer.position.set(1.90, 0.60, 6.76);
+          railMidChamfer.rotation.y = chamferYaw;
+          basinGroup.add(railMidChamfer);
+          const chamferPost = new THREE.Mesh(postGeom, ironMat);
+          chamferPost.position.set(1.90, 0.60, 6.76);
+          basinGroup.add(chamferPost);
+
+          const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 5.81), ironMat);
+          railTopSide.position.set(2.85, 1.08, 2.905);
           basinGroup.add(railTopSide);
-          const railMidSide = new THREE.Mesh(
-            new THREE.BoxGeometry(0.03, 0.03, basinDepth),
-            ironMat
-          );
-          railMidSide.position.set(2.85, 0.60, basinDepth * 0.5);
+          const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 5.81), ironMat);
+          railMidSide.position.set(2.85, 0.60, 2.905);
           basinGroup.add(railMidSide);
-          for (const pz of [1.54, 3.08, 4.62, 6.16]) {
+          for (const pz of [1.45, 2.90, 4.35, 5.81]) {
             const sidePost = new THREE.Mesh(postGeom, ironMat);
             sidePost.position.set(2.85, 0.60, pz);
             basinGroup.add(sidePost);

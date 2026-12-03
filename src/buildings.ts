@@ -1593,6 +1593,7 @@ export function buildBuildings(
         const bPostGeom = new THREE.CylinderGeometry(0.09, 0.10, 0.34, 8);
         const bGlowGeom = new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8);
         const bCapGeom = new THREE.SphereGeometry(0.095, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
+        const bGroundGeom = new THREE.PlaneGeometry(3.4, 3.4);
         for (const bz of [7.55, 10.72]) {
           const bollard = new THREE.Group();
           bollard.position.set(0.01, walkY + 0.69, bz);
@@ -1604,6 +1605,17 @@ export function buildBuildings(
           const glow = new THREE.Mesh(bGlowGeom, doorLanternGlassMat);
           glow.position.y = 0.41;
           bollard.add(glow);
+
+          const halo = new THREE.Sprite(doorLanternHaloMat);
+          halo.position.set(0, 0.41, 0);
+          halo.scale.set(1.05, 1.05, 1);
+          bollard.add(halo);
+
+          const groundGlow = new THREE.Mesh(bGroundGeom, doorLanternGroundGlowMat);
+          groundGlow.rotation.x = -Math.PI / 2;
+          groundGlow.position.set(0.35, -0.61, 0);
+          groundGlow.renderOrder = 3;
+          bollard.add(groundGlow);
 
           const cap = new THREE.Mesh(bCapGeom, ironMat);
           cap.position.y = 0.47;

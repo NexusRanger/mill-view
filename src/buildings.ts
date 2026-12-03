@@ -1330,9 +1330,12 @@ export function buildBuildings(
         wgNorthMain.add(playnesWalkGroup);
       }
 
-      // Heritage black cast-iron street lamp post by the bridge / approach road (lights up at night)
-      {
-        const [slx, slz] = uvToXZ(-42.5, -15.5);
+      // Heritage black cast-iron street lamps by the bridge & courtyard driveway verge (light up at night)
+      for (const [lu, lv] of [
+        [-42.5, -15.5],
+        [-25.5, -27.5],
+      ]) {
+        const [slx, slz] = uvToXZ(lu, lv);
         const sly = sampleY(slx, slz);
         addHeritageStreetLamp(group, slx, sly, slz);
       }

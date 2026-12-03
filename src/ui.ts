@@ -521,7 +521,7 @@ export function createUI(
       requestSession: () => Promise<void>;
     }
     interface CastWindow extends Window {
-      __onGCastApiAvailable?: (isAvailable: boolean) => void;
+      __gCastReady?: boolean;
       cast?: {
         framework?: {
           CastContext: { getInstance: () => CastContextLike };
@@ -574,17 +574,13 @@ export function createUI(
         }
       });
       castContext = ctx;
+      castBtn.title = `Cast to TV (App ${CAST_APP_ID})`;
     };
 
-    if (cw.cast?.framework) {
+    if (cw.cast?.framework || cw.__gCastReady) {
       initCastSender();
-    } else {
-      const prevCb = cw.__onGCastApiAvailable;
-      cw.__onGCastApiAvailable = (isAvailable: boolean) => {
-        prevCb?.(isAvailable);
-        if (isAvailable) initCastSender();
-      };
     }
+    window.addEventListener('gcast-ready', () => initCastSender());
 
     castBtn.addEventListener('click', async () => {
       if (!castContext && cw.cast?.framework) initCastSender();

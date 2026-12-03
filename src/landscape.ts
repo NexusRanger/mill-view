@@ -17,7 +17,8 @@ export interface LandscapeRig {
     windowGlow: number,
     weather: WeatherState,
     cameraPos: THREE.Vector3,
-    cameraTarget: THREE.Vector3
+    cameraTarget: THREE.Vector3,
+    suppressClearView?: boolean
   ) => void;
   setSeason: (season: Season) => void;
   setTreesVisible: (visible: boolean) => void;
@@ -3447,9 +3448,8 @@ export function buildLandscape(
   let lastCvCamX = NaN;
   let lastCvCamY = NaN;
   let lastCvCamZ = NaN;
-  let lastCvTgtX = NaN;
-  let lastCvTgtZ = NaN;
   let clearViewDirty = true;
+  let lastSuppressCv = false;
   let anyTreesFading = false;
 
   return {
@@ -3461,7 +3461,8 @@ export function buildLandscape(
       windowGlow: number,
       weather: WeatherState,
       cameraPos: THREE.Vector3,
-      cameraTarget: THREE.Vector3
+      _cameraTarget: THREE.Vector3,
+      suppressClearView = false
     ) => {
       waterUniforms.uTime.value = elapsed;
       waterUniforms.uSunDir.value.copy(sunDir);
@@ -3670,14 +3671,18 @@ export function buildLandscape(
         christmasTreeTime.value = elapsed;
       }
 
-      // Dynamic Sightline Tree Auto-Removal (Clear View — throttled to ~15 Hz when camera moves)
+      // Dynamic Sightline Tree Auto-Removal (Clear View — only trees directly blocking the mill, skipped in Pan)
+      if (suppressClearView !== lastSuppressCv) {
+        lastSuppressCv = suppressClearView;
+        clearViewDirty = true;
+      }
+      const effectiveClearView = clearViewEnabled && !suppressClearView;
+
       clearViewAccum += dt;
       const camMoved =
         Math.abs(cameraPos.x - lastCvCamX) > 0.15 ||
         Math.abs(cameraPos.y - lastCvCamY) > 0.15 ||
-        Math.abs(cameraPos.z - lastCvCamZ) > 0.15 ||
-        Math.abs(cameraTarget.x - lastCvTgtX) > 0.15 ||
-        Math.abs(cameraTarget.z - lastCvTgtZ) > 0.15;
+        Math.abs(cameraPos.z - lastCvCamZ) > 0.15;
       const recheckClearView = clearViewDirty || (camMoved && clearViewAccum >= 0.065);
       if (recheckClearView) {
         clearViewAccum = 0;
@@ -3685,15 +3690,10 @@ export function buildLandscape(
         lastCvCamX = cameraPos.x;
         lastCvCamY = cameraPos.y;
         lastCvCamZ = cameraPos.z;
-        lastCvTgtX = cameraTarget.x;
-        lastCvTgtZ = cameraTarget.z;
       }
 
       if (recheckClearView || anyTreesFading) {
         const fadeStep = Math.min(1, dt * 1.15);
-        const tdx = cameraTarget.x - cameraPos.x;
-        const tdz = cameraTarget.z - cameraPos.z;
-        const tLen2 = tdx * tdx + tdz * tdz;
         anyTreesFading = false;
 
         for (const batch of batches) {
@@ -3708,51 +3708,27 @@ export function buildLandscape(
               const ix = t.x - ISLAND_X;
               const iz = t.z - ISLAND_Z;
               const onPondIsland = ix * ix + iz * iz < 144.0;
-              if (clearViewEnabled && !onPondIsland) {
-                // 1. Keep close-up trees away from the camera lens (especially on wooded East orbit slopes)
+              if (effectiveClearView && !onPondIsland) {
                 const cdx = t.x - cameraPos.x;
                 const cdz = t.z - cameraPos.z;
-                const camThresh = t.radius * 1.65 + 16.0;
-                if (cdx * cdx + cdz * cdz < camThresh * camThresh && t.y + t.height + 2.5 > cameraPos.y - 12.0) {
-                  blocked = true;
-                }
-
-                // 2. Clear trees blocking the active camera -> target sightline (works from Pond & all presets)
-                if (!blocked && tLen2 >= 25) {
-                  const proj = (cdx * tdx + cdz * tdz) / tLen2;
-                  if (proj > -0.04 && proj < 0.96) {
-                    const px = cameraPos.x + proj * tdx;
-                    const pz = cameraPos.z + proj * tdz;
-                    const pdx = t.x - px;
-                    const pdz = t.z - pz;
-                    const perpThresh = t.radius * 1.6 + 10.5;
-                    const rayY = cameraPos.y + proj * (cameraTarget.y - cameraPos.y);
-                    if (pdx * pdx + pdz * pdz < perpThresh * perpThresh && t.y + t.height > rayY - 4.5) {
-                      blocked = true;
-                    }
-                  }
-                }
-
-                // 3. Clear trees obstructing lines of sight to the mill buildings
-                if (!blocked) {
-                  for (let f = 0; f < MILL_FOCUS_POINTS.length; f++) {
-                    const [fx, fy, fz] = MILL_FOCUS_POINTS[f];
-                    const dx = fx - cameraPos.x;
-                    const dz = fz - cameraPos.z;
-                    const len2 = dx * dx + dz * dz;
-                    if (len2 < 25) continue;
-                    const proj = (cdx * dx + cdz * dz) / len2;
-                    if (proj <= -0.04 || proj >= 0.96) continue;
-                    const px = cameraPos.x + proj * dx;
-                    const pz = cameraPos.z + proj * dz;
-                    const pdx = t.x - px;
-                    const pdz = t.z - pz;
-                    const perpThresh = t.radius * 1.6 + 8.5;
-                    const rayY = cameraPos.y + proj * (fy - cameraPos.y);
-                    if (pdx * pdx + pdz * pdz < perpThresh * perpThresh && t.y + t.height > rayY - 3.0) {
-                      blocked = true;
-                      break;
-                    }
+                // Only shrink trees directly obstructing the sightline corridor to the mill buildings
+                for (let f = 0; f < MILL_FOCUS_POINTS.length; f++) {
+                  const [fx, fy, fz] = MILL_FOCUS_POINTS[f];
+                  const dx = fx - cameraPos.x;
+                  const dz = fz - cameraPos.z;
+                  const len2 = dx * dx + dz * dz;
+                  if (len2 < 25) continue;
+                  const proj = (cdx * dx + cdz * dz) / len2;
+                  if (proj <= 0.05 || proj >= 0.92) continue;
+                  const px = cameraPos.x + proj * dx;
+                  const pz = cameraPos.z + proj * dz;
+                  const pdx = t.x - px;
+                  const pdz = t.z - pz;
+                  const perpThresh = t.radius * 0.75 + 2.2;
+                  const rayY = cameraPos.y + proj * (fy - cameraPos.y);
+                  if (pdx * pdx + pdz * pdz < perpThresh * perpThresh && t.y + t.height > rayY - 1.0) {
+                    blocked = true;
+                    break;
                   }
                 }
               }

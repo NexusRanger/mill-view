@@ -221,8 +221,12 @@ export function buildBuildings(
 
   const skylightMat = new THREE.MeshStandardMaterial({
     color: 0x263440,
-    roughness: 0.18,
-    metalness: 0.35,
+    roughness: 0.52,
+    metalness: 0.08,
+    envMapIntensity: 0.45,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
   });
 
   const dormerFrameMat = new THREE.MeshStandardMaterial({
@@ -514,7 +518,7 @@ export function buildBuildings(
     const cx = (lxStart + lxEnd) * 0.5;
     const slopeAngle = Math.atan2(roofH, wingW * 0.5);
 
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(span, 0.12, 1.55), skylightMat);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(span, 0.10, 1.55), skylightMat);
     strip.position.set(cx, eaveY + roofH * 0.68, side * wingW * 0.165);
     strip.rotation.x = side * slopeAngle;
     parent.add(strip);
@@ -527,7 +531,7 @@ export function buildBuildings(
     const barCount = Math.max(3, Math.round(span / 1.4));
     for (let i = 0; i <= barCount; i++) {
       const bx = lxStart + (i / barCount) * span;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 1.62), dormerFrameMat);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 1.62), dormerFrameMat);
       bar.position.set(bx, eaveY + roofH * 0.68, side * wingW * 0.165);
       bar.rotation.x = side * slopeAngle;
       parent.add(bar);
@@ -1513,6 +1517,29 @@ export function buildBuildings(
         doorGlass.position.set(-1.09, 1.45, 0);
         porch.add(doorGlass);
 
+        // Matching wall coach lantern beside the Walkers chimney porch doorway
+        const walkersLanternGroup = new THREE.Group();
+        walkersLanternGroup.position.set(-1.10, 0, 0);
+        walkersLanternGroup.rotation.y = -Math.PI / 2;
+
+        const wBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), ironMat);
+        wBracket.position.set(0, 2.18, 0.08);
+        walkersLanternGroup.add(wBracket);
+
+        const wLanternBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.12, 0.34, 6),
+          doorLanternGlassMat
+        );
+        wLanternBody.position.set(0, 2.16, 0.16);
+        walkersLanternGroup.add(wLanternBody);
+
+        const wLanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.16, 6), ironMat);
+        wLanternCap.position.set(0, 2.39, 0.16);
+        walkersLanternGroup.add(wLanternCap);
+
+        addDoorLanternGlow(walkersLanternGroup, 0, 2.16, 0.16, 0.14);
+        porch.add(walkersLanternGroup);
+
         const pRoofGeom = createHippedRoofGeometry(2.2, 2.0, 1.1, 0.25, 0.22);
         const pRoof = new THREE.Mesh(pRoofGeom, roofMat);
         pRoof.position.y = 2.45;
@@ -2244,6 +2271,7 @@ export function buildBuildings(
       playnesPavingMat.color.setHex(0x5c5854).lerp(new THREE.Color(0x3a3e48), nf);
       porchWhiteMat.color.setHex(0xf0eee8).lerp(stoneNightTint, nf);
       terracottaMat.color.setHex(0xb56846).lerp(brickRoofNightTint, nf);
+      skylightMat.color.setHex(0x263440).lerp(new THREE.Color(0x141b24), nf);
       for (const entry of facadeEntries) {
         entry.mat.color.copy(dayTint).lerp(stoneNightTint, nf);
       }

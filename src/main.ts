@@ -941,7 +941,8 @@ async function init() {
       lastWindowGlow,
       currentWeather,
       camera.position,
-      controls.target
+      controls.target,
+      activePresetId === 'pan'
     );
     buildings.updateChristmas(elapsed);
     buildings.updateWaterwheel(dt);

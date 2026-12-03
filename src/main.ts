@@ -18,6 +18,8 @@ import {
   PRESET_WEATHERS,
   fetchLiveWeatherAtDunkirk,
   getUkNowTimeAndSeason,
+  isChristmasDefaultOn,
+  isChristmasSeason,
 } from './weather';
 
 const PRESETS: CameraPreset[] = [
@@ -173,6 +175,9 @@ async function init() {
   let savedManualState: { hour: number; season: Season; weather: WeatherState } | null = null;
   let lastWindowGlow = 0;
   let christmasMode = false;
+  // Christmas button shows 18 Dec – 1 Jan; ?xmas=1 previews it any time (testing)
+  const xmasPreview = !isCastTv && urlParams.get('xmas') === '1';
+  let christmasAvailable = xmasPreview || isChristmasSeason();
 
   const makeSunnySnowWeather = (): WeatherState => ({
     condition: 'clear',
@@ -506,6 +511,35 @@ async function init() {
     flyTo(preset.position, preset.target);
   };
 
+  const setChristmasMode = (enabled: boolean) => {
+    christmasMode = enabled;
+    buildings.setChristmasMode(enabled);
+    landscape.setChristmasMode(enabled);
+    if (enabled) {
+      currentSeason = 'winter';
+      currentHour = 21.5;
+      currentWeather = {
+        ...PRESET_WEATHERS.snow,
+        precipIntensity: 1.0,
+        windSpeedKmh: 16,
+        fogBoost: 0.48,
+        label: 'Heavy Christmas Snow',
+        isLiveNow: false,
+      };
+      landscape.setSeason('winter');
+      terrain.setSeason('winter');
+      applyAtmosphere();
+      ui.syncState(currentHour, currentSeason, currentWeather, 'Christmas · Heavy Snow Night');
+    } else {
+      if (currentWeather.label.includes('Christmas Snow')) {
+        currentWeather = { ...DEFAULT_WEATHER };
+      }
+      applyAtmosphere();
+      ui.syncState(currentHour, currentSeason, currentWeather);
+    }
+    pushCastState();
+  };
+
   const ui = createUI(
     uiRoot,
     metadata,
@@ -632,39 +666,7 @@ async function init() {
         );
         pushCastState();
       },
-      onChristmasToggle: (enabled) => {
-        christmasMode = enabled;
-        buildings.setChristmasMode(enabled);
-        landscape.setChristmasMode(enabled);
-        if (enabled) {
-          currentSeason = 'winter';
-          currentHour = 21.5;
-          currentWeather = {
-            ...PRESET_WEATHERS.snow,
-            precipIntensity: 1.0,
-            windSpeedKmh: 16,
-            fogBoost: 0.48,
-            label: 'Heavy Christmas Snow',
-            isLiveNow: false,
-          };
-          landscape.setSeason('winter');
-          terrain.setSeason('winter');
-          applyAtmosphere();
-          ui.syncState(
-            currentHour,
-            currentSeason,
-            currentWeather,
-            'Christmas · Heavy Snow Night'
-          );
-        } else {
-          if (currentWeather.label.includes('Christmas Snow')) {
-            currentWeather = { ...DEFAULT_WEATHER };
-          }
-          applyAtmosphere();
-          ui.syncState(currentHour, currentSeason, currentWeather);
-        }
-        pushCastState();
-      },
+      onChristmasToggle: (enabled) => setChristmasMode(enabled),
       onPresetSelect: (preset) => {
         selectPresetCamera(preset);
         pushCastState();
@@ -748,8 +750,28 @@ async function init() {
       autoOrbit: true,
       fastMode: fastQualityMode,
       weather: currentWeather,
+      christmasAvailable: christmasAvailable || (isCastTv && christmasMode),
     }
   );
+
+  // Default Christmas mode 24 – 28 Dec (or when previewing with ?xmas=1)
+  if (!isCastTv && (xmasPreview || isChristmasDefaultOn())) {
+    setChristmasMode(true);
+    ui.setChristmasActive(true);
+  }
+
+  // Re-check the Christmas window every 10 minutes so long-running screens update on 18 Dec / 2 Jan
+  window.setInterval(() => {
+    if (isCastTv) return;
+    const nowAvailable = xmasPreview || isChristmasSeason();
+    if (nowAvailable === christmasAvailable) return;
+    christmasAvailable = nowAvailable;
+    ui.setChristmasAvailable(nowAvailable);
+    if (!nowAvailable && christmasMode) {
+      setChristmasMode(false);
+      ui.setChristmasActive(false);
+    }
+  }, 600_000);
 
   if (isCastTv) {
     interface ReceiverConn {

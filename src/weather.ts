@@ -100,6 +100,29 @@ export function getUkNowTimeAndSeason(): {
   return { hour, timeStr, season };
 }
 
+/** UK calendar date (Europe/London) used for seasonal Christmas availability. */
+export function getUkMonthDay(): { month: number; day: number } {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(new Date());
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return { month: get('month'), day: get('day') };
+}
+
+/** Christmas button is available 18 Dec – 1 Jan (gone from 2 Jan). */
+export function isChristmasSeason(): boolean {
+  const { month, day } = getUkMonthDay();
+  return (month === 12 && day >= 18) || (month === 1 && day <= 1);
+}
+
+/** Christmas mode switches on by default 24 – 28 Dec. */
+export function isChristmasDefaultOn(): boolean {
+  const { month, day } = getUkMonthDay();
+  return month === 12 && day >= 24 && day <= 28;
+}
+
 function mapWmoCode(
   code: number,
   cloudPct: number,

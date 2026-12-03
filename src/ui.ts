@@ -8,6 +8,7 @@ export interface UIInitialState {
   autoOrbit: boolean;
   fastMode: boolean;
   weather: WeatherState;
+  christmasAvailable: boolean;
 }
 
 export type WindowLightsMode = 'many' | 'some' | 'few';
@@ -34,6 +35,7 @@ export interface UIController {
   setActivePreset: (presetId: string) => void;
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
   setChristmasActive: (active: boolean) => void;
+  setChristmasAvailable: (available: boolean) => void;
   hideHint: () => void;
   setLoadingProgress: (pct: number, msg?: string) => void;
   hideLoading: () => void;
@@ -467,6 +469,7 @@ export function createUI(
   );
 
   let christmasActive = false;
+  christmasBtn.style.display = initialState.christmasAvailable ? '' : 'none';
   christmasBtn.addEventListener('click', () => {
     christmasActive = !christmasActive;
     christmasBtn.classList.toggle('active', christmasActive);
@@ -652,6 +655,9 @@ export function createUI(
       christmasActive = active;
       christmasBtn.classList.toggle('active', active);
       document.body.classList.toggle('christmas-mode', active);
+    },
+    setChristmasAvailable: (available: boolean) => {
+      christmasBtn.style.display = available ? '' : 'none';
     },
     hideHint: () => {
       hintEl.classList.add('fade');

@@ -28,6 +28,12 @@ const PRESETS: CameraPreset[] = [
     target: [-18, 12, -88],
   },
   {
+    id: 'pan',
+    label: 'Pan',
+    position: [-98, 42, -166],
+    target: [-18, 12, -88],
+  },
+  {
     id: 'overview',
     label: 'Overview',
     position: [-145, 92, 110],
@@ -56,12 +62,6 @@ const PRESETS: CameraPreset[] = [
     label: 'Top-Down',
     position: [-54, 268, 70],
     target: [0, 5, -35],
-  },
-  {
-    id: 'pan',
-    label: 'Pan',
-    position: [-98, 42, -166],
-    target: [-18, 12, -88],
   },
 ];
 

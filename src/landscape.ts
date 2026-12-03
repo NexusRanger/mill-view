@@ -501,6 +501,8 @@ export function buildLandscape(
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
           gl_FragColor = vec4(col, 0.95);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     });

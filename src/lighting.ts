@@ -156,6 +156,8 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
           col = mix(uHorizonColor, uGroundBackdrop, clamp(-dir.y * 5.0, 0.0, 1.0));
         }
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });

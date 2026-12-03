@@ -381,7 +381,7 @@ export function createUI(
           <button class="toggle-btn active" id="tog-clear">Clear View</button>
           <button class="toggle-btn active" id="tog-lights">Lights: Some</button>
           <button class="toggle-btn ${initialState.fastMode ? '' : 'active'}" id="tog-quality">
-            ${initialState.fastMode ? 'Quality: Fast' : 'Quality: High'}
+            ${initialState.fastMode ? 'Quality: Medium' : 'Quality: High'}
           </button>
           <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
         </div>
@@ -592,7 +592,7 @@ export function createUI(
   togQuality.addEventListener('click', () => {
     fastMode = !fastMode;
     togQuality.classList.toggle('active', !fastMode);
-    togQuality.textContent = fastMode ? 'Quality: Fast' : 'Quality: High';
+    togQuality.textContent = fastMode ? 'Quality: Medium' : 'Quality: High';
     actions.onToggleFastMode(fastMode);
   });
 

@@ -1083,6 +1083,104 @@ export function buildBuildings(
         inletWater.receiveShadow = true;
         playnesWalkGroup.add(inletWater);
 
+        // Dense brown & green weed bed covering the east/right half of the pool (lx = -3.8..12.0)
+        {
+          const rightCurvePts = poolCurvePts.filter((p) => p.x >= -3.8);
+          if (rightCurvePts.length >= 2) {
+            const weedShape = new THREE.Shape();
+            weedShape.moveTo(-3.8, -7.42);
+            weedShape.lineTo(12.0, -7.42);
+            for (let i = rightCurvePts.length - 1; i >= 0; i--) {
+              weedShape.lineTo(rightCurvePts[i].x, -rightCurvePts[i].y);
+            }
+            // Organic wavy western margin between clear water and weeds
+            weedShape.lineTo(-3.2, -12.6);
+            weedShape.lineTo(-4.1, -11.2);
+            weedShape.lineTo(-3.3, -9.8);
+            weedShape.lineTo(-4.0, -8.5);
+            weedShape.closePath();
+
+            const weedBaseMat = new THREE.MeshStandardMaterial({
+              color: 0x454a28,
+              roughness: 0.94,
+              metalness: 0.02,
+            });
+            const weedBase = new THREE.Mesh(new THREE.ShapeGeometry(weedShape), weedBaseMat);
+            weedBase.rotation.x = -Math.PI / 2;
+            weedBase.position.set(0, walkY - 1.12, 0);
+            weedBase.receiveShadow = true;
+            playnesWalkGroup.add(weedBase);
+
+            const weedDummy = new THREE.Object3D();
+            const moundGeom = new THREE.DodecahedronGeometry(0.42, 0);
+            const moundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
+            const weedColors = [
+              new THREE.Color(0x5a462c), // Brown sedge
+              new THREE.Color(0x6e5534), // Dry russet reed
+              new THREE.Color(0x3b5328), // Olive green weed
+              new THREE.Color(0x283d1e), // Dark moss green
+            ];
+            const moundCount = 90;
+            const moundMesh = new THREE.InstancedMesh(moundGeom, moundMat, moundCount);
+            moundMesh.receiveShadow = true;
+
+            const reedGeom = new THREE.ConeGeometry(0.05, 0.55, 5);
+            const reedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+            const reedCount = 55;
+            const reedMesh = new THREE.InstancedMesh(reedGeom, reedMat, reedCount);
+
+            const maxZAtX = (x: number): number => {
+              for (let k = 0; k < rightCurvePts.length - 1; k++) {
+                const a = rightCurvePts[k];
+                const b = rightCurvePts[k + 1];
+                if (x >= a.x && x <= b.x) {
+                  const f = (x - a.x) / Math.max(0.001, b.x - a.x);
+                  return a.y + (b.y - a.y) * f;
+                }
+              }
+              return 10.5;
+            };
+
+            for (let i = 0; i < moundCount; i++) {
+              const r1 = (Math.sin(i * 12.9898 + 4.14) * 43758.5453) % 1;
+              const r2 = (Math.sin(i * 78.233 + 9.21) * 24634.6345) % 1;
+              const u = Math.abs(r1);
+              const v = Math.abs(r2);
+              const wx = -3.7 + u * 15.2;
+              const zLim = Math.max(7.8, maxZAtX(wx) - 0.35);
+              const wz = 7.6 + v * (zLim - 7.6);
+              weedDummy.position.set(wx, walkY - 1.06, wz);
+              weedDummy.rotation.set(0, u * Math.PI * 2, 0);
+              weedDummy.scale.set(0.75 + v * 0.9, 0.25 + u * 0.35, 0.75 + (1 - v) * 0.8);
+              weedDummy.updateMatrix();
+              moundMesh.setMatrixAt(i, weedDummy.matrix);
+              moundMesh.setColorAt(i, weedColors[i % weedColors.length]);
+            }
+            moundMesh.instanceMatrix.needsUpdate = true;
+            if (moundMesh.instanceColor) moundMesh.instanceColor.needsUpdate = true;
+            playnesWalkGroup.add(moundMesh);
+
+            for (let i = 0; i < reedCount; i++) {
+              const r1 = (Math.sin(i * 19.31 + 2.7) * 31415.926) % 1;
+              const r2 = (Math.sin(i * 43.17 + 7.3) * 27182.818) % 1;
+              const u = Math.abs(r1);
+              const v = Math.abs(r2);
+              const wx = -3.6 + u * 15.0;
+              const zLim = Math.max(7.8, maxZAtX(wx) - 0.3);
+              const wz = 7.6 + v * (zLim - 7.6);
+              weedDummy.position.set(wx, walkY - 0.86, wz);
+              weedDummy.rotation.set((u - 0.5) * 0.28, v * Math.PI * 2, (v - 0.5) * 0.28);
+              weedDummy.scale.set(1.0, 0.7 + u * 0.8, 1.0);
+              weedDummy.updateMatrix();
+              reedMesh.setMatrixAt(i, weedDummy.matrix);
+              reedMesh.setColorAt(i, weedColors[(i * 3 + 1) % weedColors.length]);
+            }
+            reedMesh.instanceMatrix.needsUpdate = true;
+            if (reedMesh.instanceColor) reedMesh.instanceColor.needsUpdate = true;
+            playnesWalkGroup.add(reedMesh);
+          }
+        }
+
         // Black iron railings along the left doorway return, Leg 1, patio front edge, and curved pool perimeter
         const railPostGeom = new THREE.BoxGeometry(0.045, 0.98, 0.045);
         const addRailingSegment = (
@@ -1163,12 +1261,12 @@ export function buildBuildings(
           };
 
           for (let i = 0; i < bedSamples; i++) {
-            addBedSegment(outerPts[i], outerPts[i + 1], 0.22, 0.63, walkY - 0.135, stoneMat);
-            addBedSegment(midPts[i], midPts[i + 1], 1.24, 0.22, walkY + 0.02, bedSoilMat);
+            addBedSegment(outerPts[i], outerPts[i + 1], 0.20, 0.22, walkY - 0.01, playnesPavingMat);
+            addBedSegment(midPts[i], midPts[i + 1], 1.24, 0.14, walkY - 0.02, bedSoilMat);
           }
           // Short return kerbs at the patio end and courtyard end of the curved bed
-          addBedSegment(innerPts[0], outerPts[0], 0.22, 0.63, walkY - 0.135, stoneMat);
-          addBedSegment(innerPts[bedSamples], outerPts[bedSamples], 0.22, 0.63, walkY - 0.135, stoneMat);
+          addBedSegment(innerPts[0], outerPts[0], 0.20, 0.22, walkY - 0.01, playnesPavingMat);
+          addBedSegment(innerPts[bedSamples], outerPts[bedSamples], 0.20, 0.22, walkY - 0.01, playnesPavingMat);
 
           const bedShrubGeom = new THREE.DodecahedronGeometry(1, 0);
           const bedShrubMats = [
@@ -1192,7 +1290,7 @@ export function buildBuildings(
               [rad * 0.36, -rad * 0.14, 0.64],
             ]) {
               const shrub = new THREE.Mesh(bedShrubGeom, bedShrubMats[mIdx]);
-              shrub.position.set(sx + ox, walkY + 0.10 + hScale * 0.42 * sMul, sz + oz);
+              shrub.position.set(sx + ox, walkY + 0.05 + hScale * 0.42 * sMul, sz + oz);
               shrub.scale.set(rad * sMul, hScale * sMul, rad * sMul);
               shrub.rotation.y = (idx + 1) * 1.1;
               shrub.receiveShadow = true;
@@ -1213,7 +1311,7 @@ export function buildBuildings(
             const n = getOutwardNormal(u);
             const off = 0.78 + (idx % 2 === 0 ? 0.14 : -0.14);
             const bloom = new THREE.Mesh(bedFlowerGeom, bedFlowerMats[idx % bedFlowerMats.length]);
-            bloom.position.set(pt.x + n.x * off, walkY + 0.24, pt.y + n.z * off);
+            bloom.position.set(pt.x + n.x * off, walkY + 0.18, pt.y + n.z * off);
             playnesWalkGroup.add(bloom);
           }
 

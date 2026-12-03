@@ -50,7 +50,7 @@ const PRESETS: CameraPreset[] = [
   {
     id: 'mill-pond',
     label: 'Mill Pond',
-    position: [154, 28, 166],
+    position: [154, 48, 166],
     target: [72, 7, 52],
   },
   {
@@ -1053,6 +1053,12 @@ async function init() {
       );
     }
   }, 60_000);
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+  });
 }
 
 init().catch((err) => {

@@ -272,7 +272,9 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: 100%;
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
   padding: 6px 10px;
   border-radius: 9px;
   border: 1px solid rgba(223, 180, 106, 0.42);
@@ -310,13 +312,12 @@ input[type='range'] {
 }
 
 .weather-dash-btn {
-  grid-column: 1;
-  grid-row: 2;
+  flex: 1 1 46%;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 100%;
+  width: auto;
   padding: 5px 6px;
   border-radius: 7px;
   border: 1px solid rgba(116, 214, 148, 0.42);
@@ -341,24 +342,29 @@ input[type='range'] {
 }
 
 .cast-btn {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: center;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
   width: auto;
-  min-width: 74px;
-  padding: 4px 11px;
-  border-radius: 7px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 5px;
   border: 1px solid rgba(130, 178, 228, 0.36);
   background: rgba(96, 152, 214, 0.14);
   color: #d8ecff;
-  font-size: 0.69rem;
-  font-weight: 500;
+  font-size: 0.72rem;
+  font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
+}
+
+.cast-icon {
+  width: 15px;
+  height: 15px;
+  color: #4aa3ff;
+  flex-shrink: 0;
 }
 
 .cast-btn:hover {
@@ -406,8 +412,9 @@ input[type='range'] {
 }
 
 .mode-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
   gap: 6px;
 }
 
@@ -418,7 +425,8 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 100%;
+  flex: 1 1 46%;
+  width: auto;
   padding: 6px 8px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.14);

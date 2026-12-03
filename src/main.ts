@@ -774,6 +774,70 @@ async function init() {
   }, 600_000);
 
   if (isCastTv) {
+    const applyRemoteState = (raw: string) => {
+      try {
+        const data = JSON.parse(raw) as {
+          presetId?: string;
+          hour?: number;
+          season?: Season;
+          weather?: WeatherState;
+          christmasMode?: boolean;
+        };
+        if (typeof data.hour === 'number') currentHour = data.hour;
+        if (data.season) {
+          currentSeason = data.season;
+          landscape.setSeason(currentSeason);
+          terrain.setSeason(currentSeason);
+        }
+        if (typeof data.christmasMode === 'boolean') {
+          christmasMode = data.christmasMode;
+          buildings.setChristmasMode(christmasMode);
+          landscape.setChristmasMode(christmasMode);
+          ui.setChristmasActive(christmasMode);
+        }
+        if (data.weather) currentWeather = data.weather;
+        applyAtmosphere();
+        if (data.presetId && data.presetId !== activePresetId) {
+          const p = PRESETS.find((item) => item.id === data.presetId);
+          if (p) selectPresetCamera(p);
+        }
+      } catch {
+        // Ignore malformed cast payload
+      }
+    };
+
+    // Load Google Cast Custom Receiver SDK when launched on a Chromecast / Google TV
+    const receiverScript = document.createElement('script');
+    receiverScript.src =
+      'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+    receiverScript.async = true;
+    receiverScript.onload = () => {
+      const castNs = (
+        window as unknown as {
+          cast?: {
+            framework?: {
+              CastReceiverContext: {
+                getInstance: () => {
+                  addCustomMessageListener: (
+                    ns: string,
+                    fn: (ev: { data: unknown }) => void
+                  ) => void;
+                  start: (opts?: { disableIdleTimeout?: boolean }) => void;
+                };
+              };
+            };
+          };
+        }
+      ).cast?.framework;
+      if (!castNs) return;
+      const ctx = castNs.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
+        applyRemoteState(typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data));
+      });
+      ctx.start({ disableIdleTimeout: true });
+    };
+    document.head.appendChild(receiverScript);
+
     interface ReceiverConn {
       onmessage: ((ev: { data: string }) => void) | null;
     }
@@ -790,37 +854,7 @@ async function init() {
       }
     ).presentation;
     const wireReceiverConn = (conn: ReceiverConn) => {
-      conn.onmessage = (ev) => {
-        try {
-          const data = JSON.parse(ev.data) as {
-            presetId?: string;
-            hour?: number;
-            season?: Season;
-            weather?: WeatherState;
-            christmasMode?: boolean;
-          };
-          if (typeof data.hour === 'number') currentHour = data.hour;
-          if (data.season) {
-            currentSeason = data.season;
-            landscape.setSeason(currentSeason);
-            terrain.setSeason(currentSeason);
-          }
-          if (typeof data.christmasMode === 'boolean') {
-            christmasMode = data.christmasMode;
-            buildings.setChristmasMode(christmasMode);
-            landscape.setChristmasMode(christmasMode);
-            ui.setChristmasActive(christmasMode);
-          }
-          if (data.weather) currentWeather = data.weather;
-          applyAtmosphere();
-          if (data.presetId && data.presetId !== activePresetId) {
-            const p = PRESETS.find((item) => item.id === data.presetId);
-            if (p) selectPresetCamera(p);
-          }
-        } catch {
-          // Ignore malformed cast payload
-        }
-      };
+      conn.onmessage = (ev) => applyRemoteState(ev.data);
     };
     presentation?.receiver?.connectionList
       .then((list) => {

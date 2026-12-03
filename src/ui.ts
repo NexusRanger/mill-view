@@ -316,6 +316,14 @@ export function createUI(
             <span class="live-dot"></span>
             <span>Now (Live)</span>
           </button>
+          <button type="button" class="cast-btn" id="cast-btn" title="Cast to TV">
+            <span class="cast-glow-dot"></span>
+            <svg class="cast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+              <line x1="2" y1="20" x2="2.01" y2="20" />
+            </svg>
+            <span id="cast-label">Cast</span>
+          </button>
           <button type="button" class="christmas-btn" id="christmas-btn">
             <span>✦</span>
             <span>Christmas</span>
@@ -399,6 +407,8 @@ export function createUI(
   });
 
   const nowBtn = panel.querySelector('#now-btn') as HTMLButtonElement;
+  const castBtn = panel.querySelector('#cast-btn') as HTMLButtonElement;
+  const castLabel = panel.querySelector('#cast-label') as HTMLElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
@@ -494,6 +504,137 @@ export function createUI(
       nowBtn.disabled = false;
     }
   });
+
+  // Google Cast (Custom Receiver ID 840C53EC) + Presentation API fallback
+  {
+    const CAST_APP_ID = '840C53EC';
+    const CAST_NAMESPACE = 'urn:x-cast:com.millview.state';
+
+    interface CastSessionLike {
+      sendMessage: (ns: string, msg: unknown) => Promise<void>;
+      endSession: (stopCasting: boolean) => void;
+    }
+    interface CastContextLike {
+      setOptions: (opts: { receiverApplicationId: string; autoJoinPolicy?: string }) => void;
+      addEventListener: (type: string, fn: (ev: { sessionState: string }) => void) => void;
+      getCurrentSession: () => CastSessionLike | null;
+      requestSession: () => Promise<void>;
+    }
+    interface CastWindow extends Window {
+      __onGCastApiAvailable?: (isAvailable: boolean) => void;
+      cast?: {
+        framework?: {
+          CastContext: { getInstance: () => CastContextLike };
+          CastContextEventType: { SESSION_STATE_CHANGED: string };
+          SessionState: {
+            SESSION_STARTED: string;
+            SESSION_RESUMED: string;
+            SESSION_ENDED: string;
+          };
+        };
+      };
+      chrome?: {
+        cast?: {
+          AutoJoinPolicy: { ORIGIN_SCOPED: string };
+        };
+      };
+    }
+    const cw = window as CastWindow;
+    let castContext: CastContextLike | null = null;
+    let presConn: { send: (msg: string) => void; close: () => void; onclose: (() => void) | null } | null = null;
+
+    const setCastUiActive = (active: boolean, send?: (msg: string) => void) => {
+      castBtn.classList.toggle('active', active);
+      castLabel.textContent = active ? 'Casting' : 'Cast';
+      actions.onCastActiveChange?.(active, send);
+    };
+
+    const initCastSender = () => {
+      const fw = cw.cast?.framework;
+      if (!fw || castContext) return;
+      const ctx = fw.CastContext.getInstance();
+      ctx.setOptions({
+        receiverApplicationId: CAST_APP_ID,
+        autoJoinPolicy: cw.chrome?.cast?.AutoJoinPolicy.ORIGIN_SCOPED,
+      });
+      ctx.addEventListener(fw.CastContextEventType.SESSION_STATE_CHANGED, (ev) => {
+        const s = ev.sessionState;
+        if (s === fw.SessionState.SESSION_STARTED || s === fw.SessionState.SESSION_RESUMED) {
+          const session = ctx.getCurrentSession();
+          setCastUiActive(true, (raw) => {
+            if (!session) return;
+            try {
+              session.sendMessage(CAST_NAMESPACE, JSON.parse(raw)).catch(() => undefined);
+            } catch {
+              session.sendMessage(CAST_NAMESPACE, raw).catch(() => undefined);
+            }
+          });
+        } else if (s === fw.SessionState.SESSION_ENDED) {
+          setCastUiActive(false);
+        }
+      });
+      castContext = ctx;
+    };
+
+    if (cw.cast?.framework) {
+      initCastSender();
+    } else {
+      const prevCb = cw.__onGCastApiAvailable;
+      cw.__onGCastApiAvailable = (isAvailable: boolean) => {
+        prevCb?.(isAvailable);
+        if (isAvailable) initCastSender();
+      };
+    }
+
+    castBtn.addEventListener('click', async () => {
+      if (!castContext && cw.cast?.framework) initCastSender();
+      if (castContext) {
+        const activeSession = castContext.getCurrentSession();
+        if (activeSession) {
+          activeSession.endSession(true);
+          setCastUiActive(false);
+          return;
+        }
+        try {
+          await castContext.requestSession();
+        } catch {
+          // User cancelled device picker or no receiver found
+        }
+        return;
+      }
+
+      if (presConn) {
+        presConn.close();
+        presConn = null;
+        setCastUiActive(false);
+        return;
+      }
+
+      const PresReq = (
+        window as unknown as {
+          PresentationRequest?: new (url: string) => {
+            start: () => Promise<{ send: (msg: string) => void; close: () => void; onclose: (() => void) | null }>;
+          };
+        }
+      ).PresentationRequest;
+      if (PresReq && actions.getCastUrl) {
+        try {
+          const req = new PresReq(actions.getCastUrl());
+          const conn = await req.start();
+          presConn = conn;
+          conn.onclose = () => {
+            presConn = null;
+            setCastUiActive(false);
+          };
+          setCastUiActive(true, (msg) => conn.send(msg));
+        } catch {
+          // User dismissed picker or no presentation display available
+        }
+      } else {
+        liveStatus.textContent = 'Open in Chrome to cast to TV';
+      }
+    });
+  }
 
   const applyManualTime = (h: number) => {
     setNowActive(false);

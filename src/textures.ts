@@ -20,14 +20,21 @@ function finalizeTexture(
   canvas: HTMLCanvasElement,
   repeatX = 1,
   repeatY = 1,
-  isColor = true
+  isColor = true,
+  isNearest = false
 ): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = 8;
+  if (isNearest) {
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+  } else {
+    tex.anisotropy = 16;
+  }
   tex.needsUpdate = true;
   return tex;
 }
@@ -255,7 +262,7 @@ export function createMillFacadeTextures(
       roughnessMap: finalizeTexture(rc, 1, 1, false),
       emissiveMap: finalizeTexture(ec, 1, 1, true),
       christmasEmissiveMap: finalizeTexture(xec, 1, 1, true),
-      occupancyMap: finalizeTexture(oc, 1, 1, false),
+      occupancyMap: finalizeTexture(oc, 1, 1, false, true),
     };
     facadeCache.set(key, out);
     return out;
@@ -371,7 +378,7 @@ export function createMillFacadeTextures(
       }
       const occByte = Math.round(occVal * 255);
       octx.fillStyle = `rgb(${occByte}, ${occByte}, ${occByte})`;
-      octx.fillRect(wx + inset, wy + inset, winW - inset * 2, winH - inset * 2);
+      octx.fillRect(wx - 2, wy - 2, winW + 4, winH + 4);
 
       // Festive Christmas coloured windows (mixing rich jewel tones with warm golden glow)
       const xRoll = rand();
@@ -407,16 +414,14 @@ export function createMillFacadeTextures(
       const panesY = isMill ? 3 : 2;
       ctx.fillStyle = useLightFrames ? '#e2dccd' : '#3b423f';
       rctx.fillStyle = '#8c8c8c';
-      ectx.fillStyle = '#000000';
-      xectx.fillStyle = '#000000';
-      octx.fillStyle = '#000000';
+      ectx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      xectx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       for (let cIdx = 1; cIdx < cols; cIdx++) {
         const mx = wx + (winW * cIdx) / cols;
         ctx.fillRect(mx - 0.8, wy, 1.6, winH);
         rctx.fillRect(mx - 0.8, wy, 1.6, winH);
         ectx.fillRect(mx - 0.8, wy, 1.6, winH);
         xectx.fillRect(mx - 0.8, wy, 1.6, winH);
-        octx.fillRect(mx - 0.8, wy, 1.6, winH);
       }
       for (let pIdx = 1; pIdx < panesY; pIdx++) {
         const my = wy + (winH * pIdx) / panesY;
@@ -424,7 +429,6 @@ export function createMillFacadeTextures(
         rctx.fillRect(wx, my - 0.8, winW, 1.6);
         ectx.fillRect(wx, my - 0.8, winW, 1.6);
         xectx.fillRect(wx, my - 0.8, winW, 1.6);
-        octx.fillRect(wx, my - 0.8, winW, 1.6);
       }
     }
   }
@@ -435,7 +439,7 @@ export function createMillFacadeTextures(
     roughnessMap: finalizeTexture(rc, 1, 1, false),
     emissiveMap: finalizeTexture(ec, 1, 1, true),
     christmasEmissiveMap: finalizeTexture(xec, 1, 1, true),
-    occupancyMap: finalizeTexture(oc, 1, 1, false),
+    occupancyMap: finalizeTexture(oc, 1, 1, false, true),
   };
   facadeCache.set(key, out);
   return out;

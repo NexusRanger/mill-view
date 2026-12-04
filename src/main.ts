@@ -6,6 +6,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import './style.css';
+import { initAnalytics } from './analytics';
 import { ensurePasswordUnlocked } from './auth';
 import { buildBuildings } from './buildings';
 import { buildLandscape } from './landscape';
@@ -75,6 +76,7 @@ async function init() {
     document.body.classList.add('cast-tv-mode');
   }
   await ensurePasswordUnlocked(appRoot, isCastTv);
+  initAnalytics(isCastTv);
 
   let castPerfMode = isCastTv;
   let fastQualityMode =

@@ -1857,10 +1857,21 @@ export function buildBuildings(
         enterPath.receiveShadow = true;
         coopersGardenGroup.add(enterPath);
 
-        const cornerPath = new THREE.Mesh(new THREE.BoxGeometry(7.40, 0.14, 1.65), playnesPavingMat);
-        cornerPath.position.set(7.20, walkY - 0.03, 11.925);
+        const cornerPath = new THREE.Mesh(new THREE.BoxGeometry(2.70, 0.14, 1.65), playnesPavingMat);
+        cornerPath.position.set(4.85, walkY - 0.03, 11.925);
         cornerPath.receiveShadow = true;
         coopersGardenGroup.add(cornerPath);
+
+        // Sloped paving ramp from lx = 6.20 down to roadway level at lx = 10.90
+        const rampDrop = 0.56;
+        const rampLenX = 4.70;
+        const rampHyp = Math.hypot(rampLenX, rampDrop);
+        const rampSlopeAngle = -Math.atan2(rampDrop, rampLenX);
+        const cornerRamp = new THREE.Mesh(new THREE.BoxGeometry(rampHyp, 0.14, 1.65), playnesPavingMat);
+        cornerRamp.position.set(6.20 + rampLenX * 0.5, walkY - 0.03 - rampDrop * 0.5, 11.925);
+        cornerRamp.rotation.z = rampSlopeAngle;
+        cornerRamp.receiveShadow = true;
+        coopersGardenGroup.add(cornerRamp);
 
         const leftPath = new THREE.Mesh(new THREE.BoxGeometry(18.55, 0.14, 1.85), playnesPavingMat);
         leftPath.position.set(-7.625, walkY - 0.03, 6.025);
@@ -1972,18 +1983,51 @@ export function buildBuildings(
           coopersGardenGroup.add(bloom);
         }
 
-        // L-shaped low stone wall along the entrance path and turning 90 deg right around the corner
+        // L-shaped low stone wall along the entrance path, turning 90 deg right and sloping down to ground
         addCopedWall(1.48, 9.935, 0.34, 5.97);
-        addCopedWall(6.105, 12.75, 9.59, 0.34);
+        addCopedWall(3.755, 12.75, 4.89, 0.34);
 
-        // Two short dark-grey bollard lights along the entrance wall (near door & at outer corner)
+        const wallSlopeDrop = 0.62;
+        const wallSlopeLen = 4.70;
+        const wallSlopeShape = new THREE.Shape();
+        wallSlopeShape.moveTo(0, -0.60);
+        wallSlopeShape.lineTo(0, 0.62);
+        wallSlopeShape.lineTo(wallSlopeLen, 0.62 - wallSlopeDrop);
+        wallSlopeShape.lineTo(wallSlopeLen, -0.60);
+        wallSlopeShape.closePath();
+        const slopedWallGeo = new THREE.ExtrudeGeometry(wallSlopeShape, {
+          depth: 0.34,
+          bevelEnabled: false,
+        });
+        slopedWallGeo.translate(0, 0, -0.17);
+        const slopedWall = new THREE.Mesh(slopedWallGeo, stoneMat);
+        slopedWall.position.set(6.20, walkY, 12.75);
+        slopedWall.castShadow = true;
+        slopedWall.receiveShadow = true;
+        coopersGardenGroup.add(slopedWall);
+
+        const slopedCopingHyp = Math.hypot(wallSlopeLen, wallSlopeDrop) + 0.06;
+        const slopedCoping = new THREE.Mesh(
+          new THREE.BoxGeometry(slopedCopingHyp, 0.08, 0.40),
+          stoneMat
+        );
+        slopedCoping.position.set(6.20 + wallSlopeLen * 0.5, walkY + 0.65 - wallSlopeDrop * 0.5, 12.75);
+        slopedCoping.rotation.z = -Math.atan2(wallSlopeDrop, wallSlopeLen);
+        slopedCoping.receiveShadow = true;
+        coopersGardenGroup.add(slopedCoping);
+
+        // Short dark-grey bollard lights along the entrance wall (near door, outer corner, and front wall)
         const bPostGeom = new THREE.CylinderGeometry(0.09, 0.10, 0.34, 8);
         const bGlowGeom = new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8);
         const bCapGeom = new THREE.SphereGeometry(0.095, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
         const bGroundGeom = new THREE.PlaneGeometry(3.4, 3.4);
-        for (const bz of [7.35, 12.75]) {
+        for (const [bx, bz] of [
+          [1.48, 7.35],
+          [1.48, 12.75],
+          [4.35, 12.75],
+        ] as [number, number][]) {
           const bollard = new THREE.Group();
-          bollard.position.set(1.48, walkY + 0.69, bz);
+          bollard.position.set(bx, walkY + 0.69, bz);
 
           const post = new THREE.Mesh(bPostGeom, ironMat);
           post.position.y = 0.17;

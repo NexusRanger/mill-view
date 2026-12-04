@@ -26,7 +26,7 @@ const PRESETS: CameraPreset[] = [
   {
     id: 'mill-gardens',
     label: 'Mill & Gardens',
-    position: [-98, 36, -45],
+    position: [-105.7, 39.6, -40.8],
     target: [-18, 12, -88],
   },
   {
@@ -466,16 +466,16 @@ async function init() {
   const panPosTmp = new THREE.Vector3();
   const panTargetTmp = new THREE.Vector3();
 
-  // Mill & Gardens frontage sweep: 45° left <-> 45° right facing the mill frontage, 20% closer
+  // Mill & Gardens frontage sweep: 60° left <-> 60° right facing the mill frontage
   const frontPanTarget = new THREE.Vector3(-18, 12, -88);
   const frontCenterAngle = 1.0773 + Math.PI / 2;
-  const frontRadius = 90.54;
-  const frontY = 36;
+  const frontRadius = 99.59;
+  const frontY = 39.6;
   const frontPanMode = {
     active: initialPreset.id === 'mill-gardens',
     t: 0.5,
     dir: 1 as 1 | -1,
-    legDuration: 18,
+    legDuration: 36,
   };
 
   const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
@@ -1009,7 +1009,7 @@ async function init() {
       const t = frontPanMode.t;
       const s = t * t * (3 - 2 * t);
       const u = s * 0.55 + t * 0.45;
-      const angle = frontCenterAngle + Math.PI / 4 - u * (Math.PI / 2);
+      const angle = frontCenterAngle + Math.PI / 3 - u * ((2 * Math.PI) / 3);
       camera.position.set(
         frontPanTarget.x + Math.cos(angle) * frontRadius,
         frontY,

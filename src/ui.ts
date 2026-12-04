@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { CameraPreset, Metadata, PoiData, Season, WeatherState } from './types';
 
+export type AutoOrbitMode = 'slow' | 'fast' | 'off';
+
 export interface UIInitialState {
   presetId: string;
   hour: number;
   season: Season;
-  autoOrbit: boolean;
+  autoOrbit: AutoOrbitMode;
   fastMode: boolean;
   weather: WeatherState;
   christmasAvailable: boolean;
@@ -22,7 +24,7 @@ export interface UIActions {
   onPresetSelect: (preset: CameraPreset) => void;
   onPoiSelect: (poi: PoiData) => void;
   onToggleTrees: (visible: boolean) => void;
-  onToggleAutoOrbit: (enabled: boolean) => void;
+  onToggleAutoOrbit: (mode: AutoOrbitMode) => void;
   onToggleClearView: (enabled: boolean) => void;
   onToggleFastMode: (fast: boolean) => void;
   onWindowLightsChange: (mode: WindowLightsMode) => void;
@@ -393,7 +395,7 @@ export function createUI(
           <button class="toggle-btn ${initialState.fastMode ? '' : 'active'}" id="tog-quality">
             ${initialState.fastMode ? 'Quality: Medium' : 'Quality: High'}
           </button>
-          <button class="toggle-btn ${initialState.autoOrbit ? 'active' : ''}" id="tog-orbit">Auto-Orbit</button>
+          <button type="button" class="toggle-btn ${initialState.autoOrbit !== 'off' ? 'active' : ''}" id="tog-orbit">${initialState.autoOrbit === 'slow' ? 'Auto-Orbit: S' : initialState.autoOrbit === 'fast' ? 'Auto-Orbit: F' : 'Auto-Orbit'}</button>
         </div>
       </div>
     </div>
@@ -695,12 +697,22 @@ export function createUI(
     actions.onToggleTrees(treesVisible);
   });
 
-  let autoOrbit = initialState.autoOrbit;
+  let autoOrbitMode: AutoOrbitMode = initialState.autoOrbit;
   const togOrbit = panel.querySelector('#tog-orbit') as HTMLButtonElement;
+  const syncOrbitBtn = () => {
+    togOrbit.classList.toggle('active', autoOrbitMode !== 'off');
+    togOrbit.textContent =
+      autoOrbitMode === 'slow'
+        ? 'Auto-Orbit: S'
+        : autoOrbitMode === 'fast'
+        ? 'Auto-Orbit: F'
+        : 'Auto-Orbit';
+  };
   togOrbit.addEventListener('click', () => {
-    autoOrbit = !autoOrbit;
-    togOrbit.classList.toggle('active', autoOrbit);
-    actions.onToggleAutoOrbit(autoOrbit);
+    autoOrbitMode =
+      autoOrbitMode === 'slow' ? 'fast' : autoOrbitMode === 'fast' ? 'off' : 'slow';
+    syncOrbitBtn();
+    actions.onToggleAutoOrbit(autoOrbitMode);
   });
 
   let clearView = true;

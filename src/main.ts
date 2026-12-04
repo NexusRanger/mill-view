@@ -13,7 +13,7 @@ import { buildLandscape } from './landscape';
 import { buildLighting } from './lighting';
 import { buildTerrain } from './terrain';
 import type { CameraPreset, Metadata, PoiData, Season, SiteData, WeatherState } from './types';
-import { createUI, type WindowLightsMode } from './ui';
+import { createUI, type AutoOrbitMode, type WindowLightsMode } from './ui';
 import {
   DEFAULT_WEATHER,
   PRESET_WEATHERS,
@@ -122,8 +122,17 @@ async function init() {
   controls.maxPolarAngle = Math.PI * 0.475;
   controls.minDistance = 18;
   controls.maxDistance = 420;
+  const isTvDevice =
+    isCastTv ||
+    /shield|android tv|googletv|smarttv|smart-tv|bravia|apple tv|webos|tizen|plex/i.test(
+      navigator.userAgent || ''
+    );
+  let autoOrbitMode: AutoOrbitMode = isTvDevice ? 'slow' : 'fast';
+  const getOrbitSpeedScale = () =>
+    autoOrbitMode === 'slow' ? 0.45 : autoOrbitMode === 'fast' ? 1.0 : 0;
   const MAX_AUTO_ROTATE_SPEED = 1.1;
-  const getAutoRotateSpeed = () => Math.min(MAX_AUTO_ROTATE_SPEED, castPerfMode ? 0.55 : 1.1);
+  const getAutoRotateSpeed = () =>
+    Math.min(MAX_AUTO_ROTATE_SPEED, (castPerfMode ? 0.55 : 1.1) * getOrbitSpeedScale());
   controls.autoRotate = initialPreset.id !== 'pan' && initialPreset.id !== 'mill-gardens';
   controls.autoRotateSpeed = getAutoRotateSpeed();
   controls.target.set(...initialPreset.target);
@@ -193,7 +202,6 @@ async function init() {
   scene.add(landscape.group);
 
   let activePresetId = initialPreset.id;
-  let autoOrbitEnabled = true;
   let currentHour = 16.75; // Winter Dusk at 51.7°N
   let currentSeason: Season = 'winter';
   let currentWeather: WeatherState = { ...DEFAULT_WEATHER };
@@ -515,9 +523,10 @@ async function init() {
 
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
+    const orbitEnabled = autoOrbitMode !== 'off';
     if (preset.id === 'pan') {
       frontPanMode.active = false;
-      panMode.active = autoOrbitEnabled;
+      panMode.active = orbitEnabled;
       panMode.phase = 'outbound';
       panMode.t = 0;
       controls.autoRotate = false;
@@ -526,7 +535,7 @@ async function init() {
     }
     if (preset.id === 'mill-gardens') {
       panMode.active = false;
-      frontPanMode.active = autoOrbitEnabled;
+      frontPanMode.active = orbitEnabled;
       frontPanMode.t = 0.5;
       frontPanMode.dir = 1;
       controls.autoRotate = false;
@@ -535,8 +544,8 @@ async function init() {
     }
     panMode.active = false;
     frontPanMode.active = false;
-    controls.autoRotate = autoOrbitEnabled;
-    if (autoOrbitEnabled) {
+    controls.autoRotate = orbitEnabled;
+    if (orbitEnabled) {
       controls.autoRotateSpeed = getAutoRotateSpeed();
     }
     if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
@@ -733,8 +742,9 @@ async function init() {
         flyTo(dest, [poi.x, poi.y - 2.0, poi.z], 1.1);
       },
       onToggleTrees: (visible) => landscape.setTreesVisible(visible),
-      onToggleAutoOrbit: (enabled) => {
-        autoOrbitEnabled = enabled;
+      onToggleAutoOrbit: (mode) => {
+        autoOrbitMode = mode;
+        const enabled = mode !== 'off';
         if (!enabled) {
           panMode.active = false;
           frontPanMode.active = false;
@@ -800,7 +810,7 @@ async function init() {
       presetId: initialPreset.id,
       hour: currentHour,
       season: currentSeason,
-      autoOrbit: true,
+      autoOrbit: autoOrbitMode,
       fastMode: fastQualityMode,
       weather: currentWeather,
       christmasAvailable: christmasAvailable || (isCastTv && christmasMode),
@@ -990,7 +1000,7 @@ async function init() {
       controls.target.lerpVectors(flight.fromTarget, flight.toTarget, s);
       if (flight.t >= 1) flight.active = false;
     } else if (panMode.active) {
-      panMode.t += dt / panPhaseDurations[panMode.phase];
+      panMode.t += (dt * getOrbitSpeedScale()) / panPhaseDurations[panMode.phase];
       while (panMode.t >= 1) {
         panMode.t -= 1;
         panMode.phase = panNextPhase[panMode.phase];
@@ -1017,7 +1027,7 @@ async function init() {
       camera.position.copy(panPosTmp);
       controls.target.copy(panTargetTmp);
     } else if (frontPanMode.active) {
-      frontPanMode.t += (dt / frontPanMode.legDuration) * frontPanMode.dir;
+      frontPanMode.t += ((dt * getOrbitSpeedScale()) / frontPanMode.legDuration) * frontPanMode.dir;
       if (frontPanMode.t >= 1) {
         frontPanMode.t = 1;
         frontPanMode.dir = -1;

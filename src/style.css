@@ -540,6 +540,10 @@ body.now-live-active #now-btn .live-dot {
   transform: translate(-50%, 0);
 }
 
+.fs-autohide-toast.visible {
+  pointer-events: none;
+}
+
 .now-fs-go {
   border: 1px solid rgba(242, 193, 102, 0.55);
   background: rgba(242, 193, 102, 0.16);

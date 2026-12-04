@@ -137,6 +137,24 @@ export function createUI(
   });
   nowFsCloseBtn.addEventListener('click', hideNowFsToast);
 
+  const fsAutoHideToast = document.createElement('div');
+  fsAutoHideToast.className = 'now-fs-toast glass fs-autohide-toast';
+  fsAutoHideToast.innerHTML = '<span>Menus will auto-hide after 30 seconds</span>';
+  root.appendChild(fsAutoHideToast);
+  let fsAutoHideTimer: number | null = null;
+  const hideFsAutoHideToast = () => {
+    fsAutoHideToast.classList.remove('visible');
+    if (fsAutoHideTimer !== null) {
+      window.clearTimeout(fsAutoHideTimer);
+      fsAutoHideTimer = null;
+    }
+  };
+  const showFsAutoHideToast = () => {
+    fsAutoHideToast.classList.add('visible');
+    if (fsAutoHideTimer !== null) window.clearTimeout(fsAutoHideTimer);
+    fsAutoHideTimer = window.setTimeout(hideFsAutoHideToast, 4500);
+  };
+
   let idleTimer: number | null = null;
   const resetIdleTimer = () => {
     document.body.classList.remove('tv-idle');
@@ -153,8 +171,10 @@ export function createUI(
     fsBtn.innerHTML = isFs ? `${compressSvg}<span>Exit Fullscreen</span>` : `${expandSvg}<span>Fullscreen</span>`;
     if (isFs) {
       hideNowFsToast();
+      showFsAutoHideToast();
       resetIdleTimer();
     } else {
+      hideFsAutoHideToast();
       document.body.classList.remove('tv-idle');
       if (idleTimer !== null) {
         window.clearTimeout(idleTimer);

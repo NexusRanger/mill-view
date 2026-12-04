@@ -540,7 +540,37 @@ async function init() {
     pushCastState();
   };
 
-  const ui = createUI(
+  let ui!: ReturnType<typeof createUI>;
+
+  const activateLiveNow = async () => {
+    savedManualState = {
+      hour: currentHour,
+      season: currentSeason,
+      weather: { ...currentWeather, isLiveNow: false },
+    };
+    christmasMode = false;
+    buildings.setChristmasMode(false);
+    landscape.setChristmasMode(false);
+    ui.setChristmasActive(false);
+
+    const live = await fetchLiveWeatherAtDunkirk();
+    currentHour = live.hour;
+    currentSeason = live.season;
+    currentWeather = live.weather;
+    landscape.setSeason(currentSeason);
+    terrain.setSeason(currentSeason);
+    applyAtmosphere();
+    const sLabel = currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1);
+    ui.syncState(
+      currentHour,
+      currentSeason,
+      currentWeather,
+      `Live · ${live.timeStr} UK · ${sLabel} · ${currentWeather.label}`
+    );
+    pushCastState();
+  };
+
+  ui = createUI(
     uiRoot,
     metadata,
     PRESETS,
@@ -639,32 +669,7 @@ async function init() {
           pushCastState();
           return;
         }
-
-        savedManualState = {
-          hour: currentHour,
-          season: currentSeason,
-          weather: { ...currentWeather, isLiveNow: false },
-        };
-        christmasMode = false;
-        buildings.setChristmasMode(false);
-        landscape.setChristmasMode(false);
-        ui.setChristmasActive(false);
-
-        const live = await fetchLiveWeatherAtDunkirk();
-        currentHour = live.hour;
-        currentSeason = live.season;
-        currentWeather = live.weather;
-        landscape.setSeason(currentSeason);
-        terrain.setSeason(currentSeason);
-        applyAtmosphere();
-        const sLabel = currentSeason.charAt(0).toUpperCase() + currentSeason.slice(1);
-        ui.syncState(
-          currentHour,
-          currentSeason,
-          currentWeather,
-          `Live · ${live.timeStr} UK · ${sLabel} · ${currentWeather.label}`
-        );
-        pushCastState();
+        await activateLiveNow();
       },
       onChristmasToggle: (enabled) => setChristmasMode(enabled),
       onPresetSelect: (preset) => {
@@ -758,6 +763,11 @@ async function init() {
   if (!isCastTv && (xmasPreview || isChristmasDefaultOn())) {
     setChristmasMode(true);
     ui.setChristmasActive(true);
+  }
+
+  // Auto-activate Now (Live) mode when launched with ?live=1 (e.g. from Weather Dashboard)
+  if (!isCastTv && urlParams.get('live') === '1') {
+    void activateLiveNow();
   }
 
   // Re-check the Christmas window every 10 minutes so long-running screens update on 18 Dec / 2 Jan

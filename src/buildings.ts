@@ -346,16 +346,6 @@ export function buildBuildings(
     polygonOffsetUnits: -2,
   });
   applyRoofSnowShader(courtyardGravelMat);
-  const courtyardDarkGravelMat = new THREE.MeshStandardMaterial({
-    map: makeGravelPatchTex(94, 89, 84, true, true),
-    transparent: true,
-    roughness: 0.95,
-    metalness: 0.02,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-  applyRoofSnowShader(courtyardDarkGravelMat);
   const playnesPavingMat = new THREE.MeshStandardMaterial({
     color: 0x6b6762,
     roughness: 0.95,
@@ -1754,21 +1744,12 @@ export function buildBuildings(
 
           wgMiddlemoor.add(basinGroup);
 
-          // Narrower light-grey door path to roadway + darker courtyard gravel matching surrounding ground to the right
+          // Light-grey door path from Middlemoor doorway out to the roadway
           const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 8.2), courtyardGravelMat);
           doorPathPatch.rotation.x = -Math.PI / 2;
           doorPathPatch.position.set(2.75, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
           doorPathPatch.receiveShadow = true;
           wgMiddlemoor.add(doorPathPatch);
-
-          const rightGravelPatch = new THREE.Mesh(
-            new THREE.PlaneGeometry(6.4, 8.2),
-            courtyardDarkGravelMat
-          );
-          rightGravelPatch.rotation.x = -Math.PI / 2;
-          rightGravelPatch.position.set(7.05, midGroundY + 0.028, midFrontZ - 0.02 + 4.10);
-          rightGravelPatch.receiveShadow = true;
-          wgMiddlemoor.add(rightGravelPatch);
         }
       }
 
@@ -2828,7 +2809,6 @@ export function buildBuildings(
       roofMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);
       featureWaterMat.color.setHex(0x163854).lerp(new THREE.Color(0x0c1f33), nf);
       courtyardGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
-      courtyardDarkGravelMat.color.copy(dayTint).lerp(new THREE.Color(0x6c7280), nf);
       playnesPavingMat.color.setHex(0x6b6762).lerp(new THREE.Color(0x3e424c), nf);
       porchWhiteMat.color.setHex(0xf0eee8).lerp(stoneNightTint, nf);
       terracottaMat.color.setHex(0xb56846).lerp(brickRoofNightTint, nf);

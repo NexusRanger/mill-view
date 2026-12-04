@@ -975,3 +975,23 @@ body.christmas-mode .christmas-garland {
     bottom: 72px;
   }
 }
+
+/* Clear high-contrast focus ring for TV / Plex D-pad navigation */
+.fullscreen-btn:focus,
+.panel-toggle-btn:focus,
+.now-btn:focus,
+.cast-btn:focus,
+.christmas-btn:focus,
+.weather-dash-btn:focus,
+.chip-btn:focus,
+.toggle-btn:focus,
+.preset-btn:focus,
+.info-close:focus,
+.poi-pill:focus,
+.now-fs-go:focus,
+.now-fs-close:focus,
+#time-slider:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(223, 180, 106, 0.34);
+}

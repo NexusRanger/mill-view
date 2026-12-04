@@ -764,6 +764,117 @@ export function createUI(
 
   const projVec = new THREE.Vector3();
 
+  // D-pad / keyboard spatial navigation so every menu control is reachable on TV & Plex
+  const getFocusableUiElements = (): HTMLElement[] => {
+    const candidates = Array.from(
+      root.querySelectorAll<HTMLElement>('button, a[href], input')
+    );
+    return candidates.filter((el) => {
+      if ((el as HTMLButtonElement).disabled) return false;
+      if (panel.classList.contains('collapsed') && el.closest('.panel-body')) return false;
+      if (el.closest('.hidden')) return false;
+      const style = window.getComputedStyle(el);
+      if (
+        style.display === 'none' ||
+        style.visibility === 'hidden' ||
+        el.style.opacity === '0' ||
+        style.pointerEvents === 'none'
+      ) {
+        return false;
+      }
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+  };
+
+  const moveFocusSpatial = (
+    dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight',
+    ev: KeyboardEvent
+  ) => {
+    const focusables = getFocusableUiElements();
+    if (focusables.length === 0) return;
+
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !root.contains(active) || !focusables.includes(active)) {
+      ev.preventDefault();
+      const initial =
+        (presetBar.querySelector('.preset-btn.active') as HTMLElement | null) ??
+        fsBtn ??
+        focusables[0];
+      initial.focus();
+      return;
+    }
+
+    if (active === timeSlider && (dir === 'ArrowLeft' || dir === 'ArrowRight')) {
+      return;
+    }
+
+    const cur = active.getBoundingClientRect();
+    const cx = cur.left + cur.width * 0.5;
+    const cy = cur.top + cur.height * 0.5;
+
+    let best: HTMLElement | null = null;
+    let bestScore = Infinity;
+
+    for (const el of focusables) {
+      if (el === active) continue;
+      const r = el.getBoundingClientRect();
+      const tx = r.left + r.width * 0.5;
+      const ty = r.top + r.height * 0.5;
+
+      let dPrimary = 0;
+      let dPerp = 0;
+      if (dir === 'ArrowRight') {
+        if (tx <= cx + 2) continue;
+        dPrimary = tx - cx;
+        dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
+      } else if (dir === 'ArrowLeft') {
+        if (tx >= cx - 2) continue;
+        dPrimary = cx - tx;
+        dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
+      } else if (dir === 'ArrowDown') {
+        if (ty <= cy + 2) continue;
+        dPrimary = ty - cy;
+        dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
+      } else {
+        if (ty >= cy - 2) continue;
+        dPrimary = cy - ty;
+        dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
+      }
+
+      const score = dPrimary + dPerp * 2.5;
+      if (score < bestScore) {
+        bestScore = score;
+        best = el;
+      }
+    }
+
+    if (best) {
+      ev.preventDefault();
+      best.focus();
+      best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  };
+
+  window.addEventListener('keydown', (ev) => {
+    if (
+      ev.key === 'ArrowUp' ||
+      ev.key === 'ArrowDown' ||
+      ev.key === 'ArrowLeft' ||
+      ev.key === 'ArrowRight'
+    ) {
+      moveFocusSpatial(ev.key, ev);
+      return;
+    }
+    if (ev.key === 'Select' || ev.keyCode === 23) {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && root.contains(active)) {
+        ev.preventDefault();
+        active.click();
+      }
+    }
+  });
+
   return {
     updatePoiPositions: (camera: THREE.Camera) => {
       if (!labelsVisible || document.body.classList.contains('tv-fullscreen')) return;

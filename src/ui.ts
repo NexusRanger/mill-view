@@ -517,7 +517,11 @@ export function createUI(
       endSession: (stopCasting: boolean) => void;
     }
     interface CastContextLike {
-      setOptions: (opts: { receiverApplicationId: string; autoJoinPolicy?: string }) => void;
+      setOptions: (opts: {
+        receiverApplicationId: string;
+        autoJoinPolicy?: string;
+        resumeSavedSession?: boolean;
+      }) => void;
       addEventListener: (type: string, fn: (ev: { sessionState: string }) => void) => void;
       getCurrentSession: () => CastSessionLike | null;
       requestSession: () => Promise<void>;
@@ -537,7 +541,7 @@ export function createUI(
       };
       chrome?: {
         cast?: {
-          AutoJoinPolicy: { ORIGIN_SCOPED: string };
+          AutoJoinPolicy: { ORIGIN_SCOPED: string; TAB_AND_ORIGIN_SCOPED?: string };
         };
       };
     }
@@ -557,7 +561,10 @@ export function createUI(
       const ctx = fw.CastContext.getInstance();
       ctx.setOptions({
         receiverApplicationId: CAST_APP_ID,
-        autoJoinPolicy: cw.chrome?.cast?.AutoJoinPolicy.ORIGIN_SCOPED,
+        autoJoinPolicy:
+          cw.chrome?.cast?.AutoJoinPolicy.TAB_AND_ORIGIN_SCOPED ??
+          cw.chrome?.cast?.AutoJoinPolicy.ORIGIN_SCOPED,
+        resumeSavedSession: false,
       });
       ctx.addEventListener(fw.CastContextEventType.SESSION_STATE_CHANGED, (ev) => {
         const s = ev.sessionState;
@@ -594,8 +601,11 @@ export function createUI(
         }
         try {
           await castContext.requestSession();
-        } catch {
-          // User cancelled device picker or no receiver found
+        } catch (err) {
+          const code = typeof err === 'string' ? err : (err as { code?: string })?.code;
+          if (code && code !== 'cancel') {
+            liveStatus.textContent = `Cast unavailable (${code})`;
+          }
         }
         return;
       }

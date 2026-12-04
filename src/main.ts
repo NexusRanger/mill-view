@@ -71,9 +71,50 @@ const PRESETS: CameraPreset[] = [
 async function init() {
   const appRoot = document.getElementById('app')!;
   const urlParams = new URLSearchParams(window.location.search);
-  const isCastTv = urlParams.get('cast') === '1';
+  const isCastTv =
+    urlParams.get('cast') === '1' ||
+    urlParams.get('cast_receiver') === 'true' ||
+    navigator.userAgent.includes('CrKey');
+  let castRemoteHandler: ((raw: string) => void) | null = null;
+  let pendingCastPayload: string | null = null;
   if (isCastTv) {
     document.body.classList.add('cast-tv-mode');
+    // Start Google Cast Custom Receiver immediately so Chromecast never times out while 3D assets load
+    const receiverScript = document.createElement('script');
+    receiverScript.src =
+      '//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+    receiverScript.async = true;
+    receiverScript.onload = () => {
+      const castNs = (
+        window as unknown as {
+          cast?: {
+            framework?: {
+              CastReceiverContext: {
+                getInstance: () => {
+                  addCustomMessageListener: (
+                    ns: string,
+                    fn: (ev: { data: unknown }) => void
+                  ) => void;
+                  start: (opts?: { disableIdleTimeout?: boolean; maxInactivity?: number }) => void;
+                };
+              };
+            };
+          };
+        }
+      ).cast?.framework;
+      if (!castNs) return;
+      const ctx = castNs.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
+        const raw = typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data);
+        if (castRemoteHandler) {
+          castRemoteHandler(raw);
+        } else {
+          pendingCastPayload = raw;
+        }
+      });
+      ctx.start({ disableIdleTimeout: true, maxInactivity: 86400 });
+    };
+    document.head.appendChild(receiverScript);
   }
   await ensurePasswordUnlocked(appRoot, isCastTv);
   initAnalytics(isCastTv);
@@ -874,37 +915,11 @@ async function init() {
       }
     };
 
-    // Load Google Cast Custom Receiver SDK when launched on a Chromecast / Google TV
-    const receiverScript = document.createElement('script');
-    receiverScript.src =
-      'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
-    receiverScript.async = true;
-    receiverScript.onload = () => {
-      const castNs = (
-        window as unknown as {
-          cast?: {
-            framework?: {
-              CastReceiverContext: {
-                getInstance: () => {
-                  addCustomMessageListener: (
-                    ns: string,
-                    fn: (ev: { data: unknown }) => void
-                  ) => void;
-                  start: (opts?: { disableIdleTimeout?: boolean }) => void;
-                };
-              };
-            };
-          };
-        }
-      ).cast?.framework;
-      if (!castNs) return;
-      const ctx = castNs.CastReceiverContext.getInstance();
-      ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
-        applyRemoteState(typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data));
-      });
-      ctx.start({ disableIdleTimeout: true });
-    };
-    document.head.appendChild(receiverScript);
+    castRemoteHandler = applyRemoteState;
+    if (pendingCastPayload) {
+      applyRemoteState(pendingCastPayload);
+      pendingCastPayload = null;
+    }
 
     interface ReceiverConn {
       onmessage: ((ev: { data: string }) => void) | null;

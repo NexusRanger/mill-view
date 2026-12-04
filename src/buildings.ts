@@ -345,6 +345,7 @@ export function buildBuildings(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  applyRoofSnowShader(courtyardGravelMat);
   const courtyardDarkGravelMat = new THREE.MeshStandardMaterial({
     map: makeGravelPatchTex(94, 89, 84, true, true),
     transparent: true,
@@ -354,6 +355,7 @@ export function buildBuildings(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  applyRoofSnowShader(courtyardDarkGravelMat);
   const playnesPavingMat = new THREE.MeshStandardMaterial({
     color: 0x6b6762,
     roughness: 0.95,
@@ -362,6 +364,7 @@ export function buildBuildings(
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  applyRoofSnowShader(playnesPavingMat);
   const porchWhiteMat = new THREE.MeshStandardMaterial({
     color: 0xf0eee8,
     roughness: 0.45,

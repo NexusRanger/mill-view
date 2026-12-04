@@ -87,7 +87,7 @@ async function init() {
       : Math.min(window.devicePixelRatio, 1.5);
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -120,8 +120,10 @@ async function init() {
   controls.maxPolarAngle = Math.PI * 0.475;
   controls.minDistance = 18;
   controls.maxDistance = 420;
+  const MAX_AUTO_ROTATE_SPEED = 1.1;
+  const getAutoRotateSpeed = () => Math.min(MAX_AUTO_ROTATE_SPEED, castPerfMode ? 0.55 : 1.1);
   controls.autoRotate = initialPreset.id !== 'pan' && initialPreset.id !== 'mill-gardens';
-  controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+  controls.autoRotateSpeed = getAutoRotateSpeed();
   controls.target.set(...initialPreset.target);
   controls.update();
 
@@ -139,6 +141,27 @@ async function init() {
   );
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
+
+  let lastViewportW = 0;
+  let lastViewportH = 0;
+  let lastPixelRatio = 0;
+  const syncRendererSize = (force = false) => {
+    const w = Math.max(1, appRoot.clientWidth || window.innerWidth);
+    const h = Math.max(1, appRoot.clientHeight || window.innerHeight);
+    const pr = targetPixelRatio(castPerfMode, fastQualityMode);
+    if (!force && w === lastViewportW && h === lastViewportH && pr === lastPixelRatio) return;
+    lastViewportW = w;
+    lastViewportH = h;
+    lastPixelRatio = pr;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(pr);
+    renderer.setSize(w, h, false);
+    composer.setPixelRatio(pr);
+    composer.setSize(w, h);
+    bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+  };
+  syncRendererSize(true);
 
   // Fetch data in parallel
   const texLoader = new THREE.TextureLoader();
@@ -512,7 +535,7 @@ async function init() {
     frontPanMode.active = false;
     controls.autoRotate = autoOrbitEnabled;
     if (autoOrbitEnabled) {
-      controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+      controls.autoRotateSpeed = getAutoRotateSpeed();
     }
     if (preset.id === 'overview' || preset.id === 'mill-gardens' || preset.id === 'top-down') {
       const curDx = camera.position.x - controls.target.x;
@@ -724,7 +747,7 @@ async function init() {
           controls.autoRotate = false;
         } else {
           controls.autoRotate = true;
-          controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
+          controls.autoRotateSpeed = getAutoRotateSpeed();
         }
       },
       onToggleClearView: (enabled) => landscape.setClearViewEnabled(enabled),
@@ -732,13 +755,7 @@ async function init() {
         fastQualityMode = fast;
         lighting.setShadowQuality(fast ? 1024 : 2048);
         landscape.setFastMode(fast);
-        renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        composer.setSize(window.innerWidth, window.innerHeight);
-        bloomPass.setSize(
-          Math.max(1, Math.floor(window.innerWidth * 0.5)),
-          Math.max(1, Math.floor(window.innerHeight * 0.5))
-        );
+        syncRendererSize(true);
         renderer.shadowMap.needsUpdate = true;
       },
       onWindowLightsChange: (mode) => {
@@ -933,15 +950,14 @@ async function init() {
     { passive: true }
   );
 
-  window.addEventListener('resize', () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    composer.setSize(w, h);
-    bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+  window.addEventListener('resize', () => syncRendererSize());
+  document.addEventListener('fullscreenchange', () => {
+    syncRendererSize(true);
+    setTimeout(() => syncRendererSize(true), 120);
   });
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => syncRendererSize()).observe(appRoot);
+  }
 
   const clock = new THREE.Clock();
   const halfW = metadata.widthM * 0.5 - 10;
@@ -951,9 +967,10 @@ async function init() {
   let shadowAccum = 0;
   const animate = (nowMs = 0) => {
     requestAnimationFrame(animate);
+    syncRendererSize();
     if (castPerfMode && nowMs - lastCastRenderMs < 32) return;
     lastCastRenderMs = nowMs;
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const dt = Math.min(Math.max(clock.getDelta(), 0), 0.05);
     const elapsed = clock.elapsedTime;
     shadowAccum += dt;
     if (shadowAccum >= 0.085) {
@@ -1018,7 +1035,7 @@ async function init() {
       controls.target.copy(frontPanTarget);
     }
 
-    controls.update();
+    controls.update(dt);
 
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -halfW, halfW);
     controls.target.z = THREE.MathUtils.clamp(controls.target.z, -halfD, halfD);

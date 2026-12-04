@@ -1851,14 +1851,19 @@ export function buildBuildings(
         const walkY = sampleY(cx, cz) - mainBaseY;
         const coopersGardenGroup = new THREE.Group();
 
-        // Paved stone walkway: entrance path from roadway to Coopers door, plus north branch past Doors 11 & 12
-        const enterPath = new THREE.Mesh(new THREE.BoxGeometry(3.35, 0.14, 6.0), playnesPavingMat);
-        enterPath.position.set(1.825, walkY - 0.03, 8.10);
+        // Narrow paved stone walkway from Coopers door turning 90 deg right around South Cross wing to roadway
+        const enterPath = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.14, 7.65), playnesPavingMat);
+        enterPath.position.set(2.575, walkY - 0.03, 8.925);
         enterPath.receiveShadow = true;
         coopersGardenGroup.add(enterPath);
 
-        const leftPath = new THREE.Mesh(new THREE.BoxGeometry(17.05, 0.14, 1.85), playnesPavingMat);
-        leftPath.position.set(-8.375, walkY - 0.03, 6.025);
+        const cornerPath = new THREE.Mesh(new THREE.BoxGeometry(7.40, 0.14, 1.65), playnesPavingMat);
+        cornerPath.position.set(7.20, walkY - 0.03, 11.925);
+        cornerPath.receiveShadow = true;
+        coopersGardenGroup.add(cornerPath);
+
+        const leftPath = new THREE.Mesh(new THREE.BoxGeometry(18.55, 0.14, 1.85), playnesPavingMat);
+        leftPath.position.set(-7.625, walkY - 0.03, 6.025);
         leftPath.receiveShadow = true;
         coopersGardenGroup.add(leftPath);
 
@@ -1878,15 +1883,15 @@ export function buildBuildings(
           coopersGardenGroup.add(coping);
         };
 
-        // Double-walled raised Cotswold stone flowerbed (lx = -16.90..+0.15, z = 6.95..8.65)
-        addCopedWall(-8.375, 7.09, 17.05, 0.28); // Inner wall facing walkway
-        addCopedWall(-8.375, 8.51, 17.05, 0.28); // Outer wall facing parking/roadway
+        // Double-walled raised Cotswold stone flowerbed (lx = -16.90..+1.48, z = 6.95..8.65)
+        addCopedWall(-7.71, 7.09, 18.38, 0.28); // Inner wall facing walkway
+        addCopedWall(-7.71, 8.51, 18.38, 0.28); // Outer wall facing parking/roadway
         addCopedWall(-16.76, 7.80, 0.28, 1.70); // North end wall against Middlemoor
-        addCopedWall(0.01, 7.80, 0.28, 1.70);   // South end wall beside entrance path
+        addCopedWall(1.48, 7.80, 0.28, 1.70);   // South end wall beside entrance path
 
         const soilMat = new THREE.MeshStandardMaterial({ color: 0x342a21, roughness: 0.96 });
-        const soilBed = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.56, 1.16), soilMat);
-        soilBed.position.set(-8.375, walkY + 0.28, 7.80);
+        const soilBed = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.56, 1.16), soilMat);
+        soilBed.position.set(-7.71, walkY + 0.28, 7.80);
         soilBed.receiveShadow = true;
         coopersGardenGroup.add(soilBed);
 
@@ -1922,6 +1927,7 @@ export function buildBuildings(
           [-3.9, 7.92, 0.46, 0.50, 1],
           [-2.0, 7.76, 0.58, 0.68, 2],
           [-0.7, 7.86, 0.42, 0.46, 1],
+          [0.65, 7.78, 0.48, 0.56, 2],
         ];
         for (const [sx, sz, rad, hScale, matIdx] of shrubSpecs) {
           for (const [ox, oz, sMul] of [
@@ -1966,17 +1972,18 @@ export function buildBuildings(
           coopersGardenGroup.add(bloom);
         }
 
-        // Single-width stone wall extending from south end of flowerbed outward to the roadway
-        addCopedWall(0.01, 9.85, 0.34, 2.50);
+        // L-shaped low stone wall along the entrance path and turning 90 deg right around the corner
+        addCopedWall(1.48, 9.935, 0.34, 5.97);
+        addCopedWall(6.105, 12.75, 9.59, 0.34);
 
-        // Two short dark-grey bollard lights along the entrance wall
+        // Two short dark-grey bollard lights along the entrance wall (near door & at outer corner)
         const bPostGeom = new THREE.CylinderGeometry(0.09, 0.10, 0.34, 8);
         const bGlowGeom = new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8);
         const bCapGeom = new THREE.SphereGeometry(0.095, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55);
         const bGroundGeom = new THREE.PlaneGeometry(3.4, 3.4);
-        for (const bz of [7.55, 10.72]) {
+        for (const bz of [7.35, 12.75]) {
           const bollard = new THREE.Group();
-          bollard.position.set(0.01, walkY + 0.69, bz);
+          bollard.position.set(1.48, walkY + 0.69, bz);
 
           const post = new THREE.Mesh(bPostGeom, ironMat);
           post.position.y = 0.17;

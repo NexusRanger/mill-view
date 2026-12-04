@@ -550,6 +550,8 @@ async function init() {
     t: 0.5,
     dir: 1 as 1 | -1,
     legDuration: 36,
+    pauseLeft: 0,
+    pauseDuration: 2,
   };
 
   const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
@@ -579,6 +581,7 @@ async function init() {
       frontPanMode.active = orbitEnabled;
       frontPanMode.t = 0.5;
       frontPanMode.dir = 1;
+      frontPanMode.pauseLeft = 0;
       controls.autoRotate = false;
       flyTo(preset.position, preset.target, 1.15);
       return;
@@ -1042,17 +1045,23 @@ async function init() {
       camera.position.copy(panPosTmp);
       controls.target.copy(panTargetTmp);
     } else if (frontPanMode.active) {
-      frontPanMode.t += ((dt * getOrbitSpeedScale()) / frontPanMode.legDuration) * frontPanMode.dir;
-      if (frontPanMode.t >= 1) {
-        frontPanMode.t = 1;
-        frontPanMode.dir = -1;
-      } else if (frontPanMode.t <= 0) {
-        frontPanMode.t = 0;
-        frontPanMode.dir = 1;
+      if (frontPanMode.pauseLeft > 0) {
+        frontPanMode.pauseLeft = Math.max(0, frontPanMode.pauseLeft - dt);
+      } else {
+        frontPanMode.t += ((dt * getOrbitSpeedScale()) / frontPanMode.legDuration) * frontPanMode.dir;
+        if (frontPanMode.t >= 1) {
+          frontPanMode.t = 1;
+          frontPanMode.dir = -1;
+          frontPanMode.pauseLeft = frontPanMode.pauseDuration;
+        } else if (frontPanMode.t <= 0) {
+          frontPanMode.t = 0;
+          frontPanMode.dir = 1;
+          frontPanMode.pauseLeft = frontPanMode.pauseDuration;
+        }
       }
       const t = frontPanMode.t;
-      const s = t * t * (3 - 2 * t);
-      const u = s * 0.55 + t * 0.45;
+      // Quintic smootherstep: zero velocity and zero acceleration at both endpoints
+      const u = t * t * t * (t * (t * 6 - 15) + 10);
       const angle = frontCenterAngle + Math.PI / 3 - u * ((2 * Math.PI) / 3);
       camera.position.set(
         frontPanTarget.x + Math.cos(angle) * frontRadius,

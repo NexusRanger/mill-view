@@ -299,16 +299,17 @@ input[type='range'] {
 
 .live-dot {
   display: none;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
-.now-btn.active .live-dot {
+.now-btn.active .live-dot,
+body.now-live-active #now-btn .live-dot {
   display: inline-block;
   background: #6ee799;
-  box-shadow: 0 0 9px rgba(110, 231, 153, 0.95);
-  animation: livePulse 1.8s infinite ease-in-out;
+  box-shadow: 0 0 8px rgba(110, 231, 153, 0.9), 0 0 16px rgba(110, 231, 153, 0.5);
+  animation: livePulse 1.5s infinite ease-in-out;
 }
 
 .weather-dash-btn {
@@ -399,8 +400,18 @@ input[type='range'] {
 }
 
 @keyframes livePulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.35); opacity: 0.65; }
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.85;
+    background: #5de08c;
+    box-shadow: 0 0 6px rgba(110, 231, 153, 0.85), 0 0 12px rgba(110, 231, 153, 0.45);
+  }
+  50% {
+    transform: scale(1.38);
+    opacity: 1;
+    background: #9effbf;
+    box-shadow: 0 0 12px #6ee799, 0 0 22px rgba(110, 231, 153, 0.95), 0 0 32px rgba(110, 231, 153, 0.55);
+  }
 }
 
 .live-status {

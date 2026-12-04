@@ -26,7 +26,7 @@ const PRESETS: CameraPreset[] = [
   {
     id: 'mill-gardens',
     label: 'Mill & Gardens',
-    position: [-96, 42, -6],
+    position: [-98, 36, -45],
     target: [-18, 12, -88],
   },
   {
@@ -120,7 +120,7 @@ async function init() {
   controls.maxPolarAngle = Math.PI * 0.475;
   controls.minDistance = 18;
   controls.maxDistance = 420;
-  controls.autoRotate = true;
+  controls.autoRotate = initialPreset.id !== 'pan' && initialPreset.id !== 'mill-gardens';
   controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
   controls.target.set(...initialPreset.target);
   controls.update();
@@ -466,6 +466,18 @@ async function init() {
   const panPosTmp = new THREE.Vector3();
   const panTargetTmp = new THREE.Vector3();
 
+  // Mill & Gardens frontage sweep: 45° left <-> 45° right facing the mill frontage, 20% closer
+  const frontPanTarget = new THREE.Vector3(-18, 12, -88);
+  const frontCenterAngle = 1.0773 + Math.PI / 2;
+  const frontRadius = 90.54;
+  const frontY = 36;
+  const frontPanMode = {
+    active: initialPreset.id === 'mill-gardens',
+    t: 0.5,
+    dir: 1 as 1 | -1,
+    legDuration: 18,
+  };
+
   const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
     flight.fromPos.copy(camera.position);
     flight.toPos.set(...pos);
@@ -479,6 +491,7 @@ async function init() {
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
     if (preset.id === 'pan') {
+      frontPanMode.active = false;
       panMode.active = autoOrbitEnabled;
       panMode.phase = 'outbound';
       panMode.t = 0;
@@ -486,7 +499,17 @@ async function init() {
       flyTo(preset.position, preset.target, 1.35);
       return;
     }
+    if (preset.id === 'mill-gardens') {
+      panMode.active = false;
+      frontPanMode.active = autoOrbitEnabled;
+      frontPanMode.t = 0.5;
+      frontPanMode.dir = 1;
+      controls.autoRotate = false;
+      flyTo(preset.position, preset.target, 1.15);
+      return;
+    }
     panMode.active = false;
+    frontPanMode.active = false;
     controls.autoRotate = autoOrbitEnabled;
     if (autoOrbitEnabled) {
       controls.autoRotateSpeed = castPerfMode ? 0.55 : 1.1;
@@ -689,9 +712,15 @@ async function init() {
         autoOrbitEnabled = enabled;
         if (!enabled) {
           panMode.active = false;
+          frontPanMode.active = false;
           controls.autoRotate = false;
         } else if (activePresetId === 'pan') {
           panMode.active = true;
+          frontPanMode.active = false;
+          controls.autoRotate = false;
+        } else if (activePresetId === 'mill-gardens') {
+          frontPanMode.active = true;
+          panMode.active = false;
           controls.autoRotate = false;
         } else {
           controls.autoRotate = true;
@@ -890,14 +919,16 @@ async function init() {
     panDownY = e.clientY;
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
-    if (panMode.active && e.buttons !== 0 && Math.hypot(e.clientX - panDownX, e.clientY - panDownY) > 6) {
+    if ((panMode.active || frontPanMode.active) && e.buttons !== 0 && Math.hypot(e.clientX - panDownX, e.clientY - panDownY) > 6) {
       panMode.active = false;
+      frontPanMode.active = false;
     }
   });
   renderer.domElement.addEventListener(
     'wheel',
     () => {
       if (panMode.active) panMode.active = false;
+      if (frontPanMode.active) frontPanMode.active = false;
     },
     { passive: true }
   );
@@ -966,6 +997,25 @@ async function init() {
       }
       camera.position.copy(panPosTmp);
       controls.target.copy(panTargetTmp);
+    } else if (frontPanMode.active) {
+      frontPanMode.t += (dt / frontPanMode.legDuration) * frontPanMode.dir;
+      if (frontPanMode.t >= 1) {
+        frontPanMode.t = 1;
+        frontPanMode.dir = -1;
+      } else if (frontPanMode.t <= 0) {
+        frontPanMode.t = 0;
+        frontPanMode.dir = 1;
+      }
+      const t = frontPanMode.t;
+      const s = t * t * (3 - 2 * t);
+      const u = s * 0.55 + t * 0.45;
+      const angle = frontCenterAngle + Math.PI / 4 - u * (Math.PI / 2);
+      camera.position.set(
+        frontPanTarget.x + Math.cos(angle) * frontRadius,
+        frontY,
+        frontPanTarget.z + Math.sin(angle) * frontRadius
+      );
+      controls.target.copy(frontPanTarget);
     }
 
     controls.update();

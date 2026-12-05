@@ -2205,80 +2205,86 @@ export function buildBuildings(
         group.add(porch);
       }
 
-      // Red-brick Engine House beside the tall red-brick chimney & porch (Walkers Mill courtyard)
+      // Red-brick Engine House beside the tall red-brick chimney & porch (asymmetric single-gable frontage)
       {
-        const [ex, ez] = uvToXZ(-55.6, 17.0);
+        const [ex, ez] = uvToXZ(-55.8, 17.0);
         const engBaseY = sampleY(ex, ez);
         const eng = new THREE.Group();
         eng.position.set(ex, engBaseY, ez);
         eng.rotation.y = -angCross;
 
-        const eW = 8.4; // along u (courtyard-facing gable width)
-        const eD = 9.0; // along v (depth into hillside)
-        const eH = 3.8; // eaves height
-        const eRidgeH = 3.1; // gable rise above eaves
+        const eD = 9.0; // depth along v (+Z into hillside, -Z facing courtyard)
         const ePlinth = 3.5;
+        // Asymmetric profile in local (x, y): low left eave (-4.8, 2.0) -> peak (0.6, 6.9) -> shoulder (2.6, 4.9) -> link to chimney (4.4, 4.9)
+        const engShape = new THREE.Shape();
+        engShape.moveTo(-4.8, -ePlinth);
+        engShape.lineTo(4.4, -ePlinth);
+        engShape.lineTo(4.4, 4.9);
+        engShape.lineTo(2.6, 4.9);
+        engShape.lineTo(0.6, 6.9);
+        engShape.lineTo(-4.8, 2.0);
+        engShape.closePath();
 
-        const engBody = new THREE.Mesh(new THREE.BoxGeometry(eW, eH + ePlinth, eD), redBrickMat);
-        engBody.position.y = (eH - ePlinth) * 0.5;
+        const engGeo = new THREE.ExtrudeGeometry(engShape, { depth: eD, bevelEnabled: false });
+        engGeo.translate(0, 0, -eD * 0.5);
+        const engBody = new THREE.Mesh(engGeo, redBrickMat);
         engBody.castShadow = true;
         engBody.receiveShadow = true;
         eng.add(engBody);
 
-        const engRoofData = createGableRoofGeometry(eD, eW, eRidgeH, 0.22);
-        const engRoof = new THREE.Mesh(engRoofData.roofGeom, roofMat);
-        engRoof.rotation.y = Math.PI / 2;
-        engRoof.position.y = eH;
-        engRoof.castShadow = true;
-        engRoof.receiveShadow = true;
-        eng.add(engRoof);
-
-        for (const side of [-1, 1]) {
-          const gable = new THREE.Mesh(engRoofData.gableGeom, redBrickMat);
-          gable.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-          gable.position.set(0, eH, side * (eD * 0.5));
-          gable.castShadow = true;
-          gable.receiveShadow = true;
-          eng.add(gable);
-        }
+        // Matching slate roof slopes over the asymmetric gable & flat link
+        const addSlopeRoof = (x1: number, y1: number, x2: number, y2: number, overhangX = 0.22) => {
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const len = Math.hypot(dx, dy) + overhangX;
+          const ang = Math.atan2(dy, dx);
+          const slab = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, eD + 0.44), roofMat);
+          slab.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 0.08, 0);
+          slab.rotation.z = ang;
+          slab.castShadow = true;
+          slab.receiveShadow = true;
+          eng.add(slab);
+        };
+        addSlopeRoof(-5.0, 1.82, 0.6, 6.9, 0.25);
+        addSlopeRoof(0.6, 6.9, 2.75, 4.75, 0.18);
+        addSlopeRoof(2.6, 4.9, 4.4, 4.9, 0.0);
 
         const engRidge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, eD + 0.44), ridgeMat);
-        engRidge.position.y = eH + eRidgeH + 0.04;
+        engRidge.position.set(0.6, 6.96, 0);
         eng.add(engRidge);
 
-        // Tall arched multi-pane white industrial window centered in front red-brick gable (-Z? No, -v is -X in -angCross!)
-        // Note: in -angCross rotation, +X is +u (toward chimney), -X is -u (toward tunnel), -Z is -v (toward courtyard)!
+        // Tall multi-pane white industrial window centered under the gable peak
         const frontZ = -eD * 0.5;
-        const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 2.45, 0.14), dormerFrameMat);
-        tallWinFrame.position.set(-0.2, 3.65, frontZ - 0.02);
+        const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.45, 0.14), dormerFrameMat);
+        tallWinFrame.position.set(0.55, 3.85, frontZ - 0.02);
         eng.add(tallWinFrame);
-        const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.28, 2.20, 0.16), skylightMat);
-        tallWinGlass.position.set(-0.2, 3.65, frontZ - 0.03);
+        const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.20, 0.16), skylightMat);
+        tallWinGlass.position.set(0.55, 3.85, frontZ - 0.03);
         eng.add(tallWinGlass);
-        for (const bx of [-0.42, 0.02]) {
+        for (const bx of [-0.40, 0.0, 0.40]) {
           const barV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.20, 0.18), dormerFrameMat);
-          barV.position.set(-0.2 + bx, 3.65, frontZ - 0.03);
+          barV.position.set(0.55 + bx, 3.85, frontZ - 0.03);
           eng.add(barV);
         }
-        for (const by of [3.05, 3.65, 4.25]) {
-          const barH = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.05, 0.18), dormerFrameMat);
-          barH.position.set(-0.2, by, frontZ - 0.03);
+        for (const by of [3.25, 3.85, 4.45]) {
+          const barH = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 0.18), dormerFrameMat);
+          barH.position.set(0.55, by, frontZ - 0.03);
           eng.add(barH);
         }
 
         // Smaller lower-right white window beside the chimney porch & low-left window
         const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.14), dormerFrameMat);
-        rightWin.position.set(1.55, 1.35, frontZ - 0.02);
+        rightWin.position.set(1.85, 1.40, frontZ - 0.02);
         eng.add(rightWin);
         const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.16), skylightMat);
-        rightGlass.position.set(1.55, 1.35, frontZ - 0.03);
+        rightGlass.position.set(1.85, 1.40, frontZ - 0.03);
         eng.add(rightGlass);
 
-        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 0.14), dormerFrameMat);
-        leftWin.position.set(-2.35, 1.30, frontZ - 0.02);
+        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.68, 0.14), dormerFrameMat);
+        leftWin.position.set(-2.45, 1.45, frontZ - 0.02);
         eng.add(leftWin);
-        const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.54, 0.16), skylightMat);
-        leftGlass.position.set(-2.35, 1.30, frontZ - 0.03);
+        const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.50, 0.16), skylightMat);
+        leftGlass.position.set(-2.45, 1.45, frontZ - 0.03);
         eng.add(leftGlass);
 
         group.add(eng);
@@ -2298,9 +2304,9 @@ export function buildBuildings(
         group.add(pierCap);
       }
 
-      // Little stone tunnel entrance to the left of the Engine House
+      // Little stone tunnel entrance right beside the left edge of the Engine House
       {
-        const [tx, tz] = uvToXZ(-61.2, 16.5);
+        const [tx, tz] = uvToXZ(-62.0, 16.5);
         const tunY = sampleY(tx, tz);
         const tunnel = new THREE.Group();
         tunnel.position.set(tx, tunY, tz);

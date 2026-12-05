@@ -184,12 +184,7 @@ async function init() {
   controls.maxPolarAngle = Math.PI * 0.475;
   controls.minDistance = 18;
   controls.maxDistance = 420;
-  const isTvDevice =
-    isCastTv ||
-    /shield|android tv|googletv|smarttv|smart-tv|bravia|apple tv|webos|tizen|plex/i.test(
-      navigator.userAgent || ''
-    );
-  let autoOrbitMode: AutoOrbitMode = isTvDevice ? 'slow' : 'fast';
+  let autoOrbitMode: AutoOrbitMode = 'slow';
   const getOrbitSpeedScale = () =>
     autoOrbitMode === 'slow' ? 0.45 : autoOrbitMode === 'fast' ? 1.0 : 0;
   const MAX_AUTO_ROTATE_SPEED = 1.1;

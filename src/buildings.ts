@@ -2160,7 +2160,7 @@ export function buildBuildings(
         porch.position.set(px, porchBaseY, pz);
         porch.rotation.y = -angCross;
 
-        const pBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.65, 2.0), stoneMat);
+        const pBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.65, 2.0), redBrickMat);
         pBody.position.y = 2.45 - 3.325;
         pBody.castShadow = true;
         pBody.receiveShadow = true;
@@ -2203,6 +2203,146 @@ export function buildBuildings(
         pRoof.castShadow = true;
         porch.add(pRoof);
         group.add(porch);
+      }
+
+      // Red-brick Engine House beside the tall red-brick chimney & porch (Walkers Mill courtyard)
+      {
+        const [ex, ez] = uvToXZ(-55.6, 17.0);
+        const engBaseY = sampleY(ex, ez);
+        const eng = new THREE.Group();
+        eng.position.set(ex, engBaseY, ez);
+        eng.rotation.y = -angCross;
+
+        const eW = 8.4; // along u (courtyard-facing gable width)
+        const eD = 9.0; // along v (depth into hillside)
+        const eH = 3.8; // eaves height
+        const eRidgeH = 3.1; // gable rise above eaves
+        const ePlinth = 3.5;
+
+        const engBody = new THREE.Mesh(new THREE.BoxGeometry(eW, eH + ePlinth, eD), redBrickMat);
+        engBody.position.y = (eH - ePlinth) * 0.5;
+        engBody.castShadow = true;
+        engBody.receiveShadow = true;
+        eng.add(engBody);
+
+        const engRoofData = createGableRoofGeometry(eD, eW, eRidgeH, 0.22);
+        const engRoof = new THREE.Mesh(engRoofData.roofGeom, roofMat);
+        engRoof.rotation.y = Math.PI / 2;
+        engRoof.position.y = eH;
+        engRoof.castShadow = true;
+        engRoof.receiveShadow = true;
+        eng.add(engRoof);
+
+        for (const side of [-1, 1]) {
+          const gable = new THREE.Mesh(engRoofData.gableGeom, redBrickMat);
+          gable.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+          gable.position.set(0, eH, side * (eD * 0.5));
+          gable.castShadow = true;
+          gable.receiveShadow = true;
+          eng.add(gable);
+        }
+
+        const engRidge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, eD + 0.44), ridgeMat);
+        engRidge.position.y = eH + eRidgeH + 0.04;
+        eng.add(engRidge);
+
+        // Tall arched multi-pane white industrial window centered in front red-brick gable (-Z? No, -v is -X in -angCross!)
+        // Note: in -angCross rotation, +X is +u (toward chimney), -X is -u (toward tunnel), -Z is -v (toward courtyard)!
+        const frontZ = -eD * 0.5;
+        const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.52, 2.45, 0.14), dormerFrameMat);
+        tallWinFrame.position.set(-0.2, 3.65, frontZ - 0.02);
+        eng.add(tallWinFrame);
+        const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.28, 2.20, 0.16), skylightMat);
+        tallWinGlass.position.set(-0.2, 3.65, frontZ - 0.03);
+        eng.add(tallWinGlass);
+        for (const bx of [-0.42, 0.02]) {
+          const barV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.20, 0.18), dormerFrameMat);
+          barV.position.set(-0.2 + bx, 3.65, frontZ - 0.03);
+          eng.add(barV);
+        }
+        for (const by of [3.05, 3.65, 4.25]) {
+          const barH = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.05, 0.18), dormerFrameMat);
+          barH.position.set(-0.2, by, frontZ - 0.03);
+          eng.add(barH);
+        }
+
+        // Smaller lower-right white window beside the chimney porch & low-left window
+        const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.14), dormerFrameMat);
+        rightWin.position.set(1.55, 1.35, frontZ - 0.02);
+        eng.add(rightWin);
+        const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.16), skylightMat);
+        rightGlass.position.set(1.55, 1.35, frontZ - 0.03);
+        eng.add(rightGlass);
+
+        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 0.14), dormerFrameMat);
+        leftWin.position.set(-2.35, 1.30, frontZ - 0.02);
+        eng.add(leftWin);
+        const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.54, 0.16), skylightMat);
+        leftGlass.position.set(-2.35, 1.30, frontZ - 0.03);
+        eng.add(leftGlass);
+
+        group.add(eng);
+
+        // Small red-brick courtyard pier in front of the porch/Engine House junction
+        const [pierX, pierZ] = uvToXZ(-53.2, 9.8);
+        const pierY = sampleY(pierX, pierZ);
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.2, 0.85), redBrickMat);
+        pier.position.set(pierX, pierY + 0.35, pierZ);
+        pier.rotation.y = -angCross;
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+        group.add(pier);
+        const pierCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.95), stoneMat);
+        pierCap.position.set(pierX, pierY + 1.50, pierZ);
+        pierCap.rotation.y = -angCross;
+        group.add(pierCap);
+      }
+
+      // Little stone tunnel entrance to the left of the Engine House
+      {
+        const [tx, tz] = uvToXZ(-61.2, 16.5);
+        const tunY = sampleY(tx, tz);
+        const tunnel = new THREE.Group();
+        tunnel.position.set(tx, tunY, tz);
+        tunnel.rotation.y = -angCross;
+
+        const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 1.8), stoneMat);
+        portalWall.position.y = 0.6;
+        portalWall.castShadow = true;
+        portalWall.receiveShadow = true;
+        tunnel.add(portalWall);
+
+        const portalCoping = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 2.0), stoneMat);
+        portalCoping.position.y = 2.45;
+        tunnel.add(portalCoping);
+
+        const tunHoleMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.96 });
+        const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16, 0, Math.PI), tunHoleMat);
+        tunArch.position.set(0, 1.15, -0.91);
+        tunArch.rotation.y = Math.PI;
+        tunnel.add(tunArch);
+
+        const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), tunHoleMat);
+        tunRect.position.set(0, 0.48, -0.91);
+        tunRect.rotation.y = Math.PI;
+        tunnel.add(tunRect);
+
+        const tunRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.86, 0.14, 8, 16, Math.PI),
+          stoneMat
+        );
+        tunRing.position.set(0, 1.15, -0.91);
+        tunRing.rotation.y = Math.PI;
+        tunnel.add(tunRing);
+
+        const trackMat = new THREE.MeshStandardMaterial({ color: 0x8a7d68, roughness: 0.96 });
+        const track = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.2), trackMat);
+        track.rotation.x = -Math.PI / 2;
+        track.position.set(0, 0.04, -4.5);
+        track.receiveShadow = true;
+        tunnel.add(track);
+
+        group.add(tunnel);
       }
 
       // 5: Coopers Mill South Cross-Transept (forms a true + cross with wCoopers, projecting 6m W & E)
@@ -2542,6 +2682,116 @@ export function buildBuildings(
       }
 
       group.add(gablesGroup);
+      continue;
+    }
+
+    // Walkers Mill Courtyard Cottage (The Old Cottages, cream render + sage gabled porch on brick dwarf walls)
+    if (bldg.id === 1123738155 && bldg.wings.length >= 1) {
+      const cw = bldg.wings[0];
+      const cotGroup = new THREE.Group();
+      cotGroup.position.set(cw.cx, cw.baseY, cw.cz);
+      cotGroup.rotation.y = -cw.angle;
+
+      const cL = cw.length;
+      const cW = cw.width;
+      const cEave = 5.2;
+      const cRoofH = 2.8;
+      const cPlinth = 3.2;
+      const cFrontZ = cW * 0.5;
+
+      const creamRenderMat = new THREE.MeshStandardMaterial({
+        color: 0xe6ddd0,
+        roughness: 0.88,
+        metalness: 0.02,
+      });
+      const sageFrameMat = new THREE.MeshStandardMaterial({
+        color: 0x9aa491,
+        roughness: 0.62,
+        metalness: 0.06,
+      });
+
+      const cotBody = new THREE.Mesh(
+        new THREE.BoxGeometry(cL, cEave + cPlinth, cW),
+        creamRenderMat
+      );
+      cotBody.position.y = (cEave - cPlinth) * 0.5;
+      cotBody.castShadow = true;
+      cotBody.receiveShadow = true;
+      cotGroup.add(cotBody);
+
+      const cotRoofData = createGableRoofGeometry(cL, cW, cRoofH, 0.28);
+      const cotRoof = new THREE.Mesh(cotRoofData.roofGeom, roofMat);
+      cotRoof.position.y = cEave;
+      cotRoof.castShadow = true;
+      cotRoof.receiveShadow = true;
+      cotGroup.add(cotRoof);
+
+      for (const side of [-1, 1]) {
+        const gable = new THREE.Mesh(cotRoofData.gableGeom, creamRenderMat);
+        gable.position.set(side * (cL * 0.5), cEave, 0);
+        if (side < 0) gable.rotation.y = Math.PI;
+        gable.castShadow = true;
+        gable.receiveShadow = true;
+        cotGroup.add(gable);
+      }
+
+      const cotRidge = new THREE.Mesh(new THREE.BoxGeometry(cL + 0.56, 0.22, 0.30), ridgeMat);
+      cotRidge.position.y = cEave + cRoofH + 0.04;
+      cotGroup.add(cotRidge);
+
+      // Velux skylight on front roof slope
+      const slopeAng = Math.atan2(cRoofH, cW * 0.5);
+      const velux = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 1.35), skylightMat);
+      velux.position.set(-2.2, cEave + cRoofH * 0.45, cW * 0.27);
+      velux.rotation.x = slopeAng;
+      cotGroup.add(velux);
+
+      // Sage-green casement windows on front (+Z) facade
+      const addSageWindow = (wx: number, wy: number, ww = 1.25, wh = 1.35) => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.12), sageFrameMat);
+        frame.position.set(wx, wy, cFrontZ + 0.02);
+        cotGroup.add(frame);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(ww - 0.22, wh - 0.22, 0.14), skylightMat);
+        glass.position.set(wx, wy, cFrontZ + 0.03);
+        cotGroup.add(glass);
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.06, wh - 0.20, 0.15), sageFrameMat);
+        mullion.position.set(wx, wy, cFrontZ + 0.03);
+        cotGroup.add(mullion);
+      };
+      addSageWindow(-3.6, 3.75, 1.28, 1.30);
+      addSageWindow(-0.4, 3.75, 1.28, 1.30);
+      addSageWindow(2.8, 3.75, 1.28, 1.30);
+      addSageWindow(-3.6, 1.35, 1.35, 1.40);
+      addSageWindow(2.8, 1.35, 1.35, 1.40);
+
+      // Projecting gabled porch with sage posts & low red-brick dwarf walls
+      const pX = 0.2;
+      const pW = 2.15;
+      const pD = 1.45;
+      for (const sx of [-pW * 0.5 + 0.11, pW * 0.5 - 0.11]) {
+        const dwarf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.88, pD), redBrickMat);
+        dwarf.position.set(pX + sx, 0.44, cFrontZ + pD * 0.5);
+        dwarf.castShadow = true;
+        cotGroup.add(dwarf);
+
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.55, 0.12), sageFrameMat);
+        post.position.set(pX + sx, 0.88 + 0.775, cFrontZ + pD - 0.12);
+        cotGroup.add(post);
+      }
+
+      const porchRoofData = createGableRoofGeometry(pD, pW, 0.95, 0.18);
+      const porchRoof = new THREE.Mesh(porchRoofData.roofGeom, roofMat);
+      porchRoof.rotation.y = Math.PI / 2;
+      porchRoof.position.set(pX, 2.40, cFrontZ + pD * 0.5);
+      porchRoof.castShadow = true;
+      cotGroup.add(porchRoof);
+
+      const porchGable = new THREE.Mesh(porchRoofData.gableGeom, creamRenderMat);
+      porchGable.rotation.y = Math.PI / 2;
+      porchGable.position.set(pX, 2.40, cFrontZ + pD);
+      cotGroup.add(porchGable);
+
+      group.add(cotGroup);
       continue;
     }
 

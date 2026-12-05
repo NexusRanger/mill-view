@@ -2703,9 +2703,9 @@ export function buildBuildings(
       const cRoofH = 2.8;
       const cPlinth = 3.2;
       const cFrontZ = cW * 0.5;
-      // Shift cottage slightly away from the tunnel path (-X in cottage local space) so the gravel track & tunnel are clear
-      cotGroup.position.x -= Math.cos(-cw.angle) * 1.4;
-      cotGroup.position.z += Math.sin(-cw.angle) * 1.4;
+      // Shift cottage north (-u along valley) so the gravel path & tunnel portal are fully visible from the main roadway
+      cotGroup.position.x -= Math.cos(angLong) * 4.5;
+      cotGroup.position.z -= Math.sin(angLong) * 4.5;
 
       const creamRenderMat = new THREE.MeshStandardMaterial({
         color: 0xe6ddd0,
@@ -2805,7 +2805,15 @@ export function buildBuildings(
 
     const largestArea = Math.max(...bldg.wings.map((w) => w.length * w.width), 0);
     bldg.wings.forEach((wing) => {
-      addWing(bldg, wing, wing.length * wing.width >= largestArea - 0.1);
+      const shiftedWing =
+        bldg.id === 1123738154
+          ? {
+              ...wing,
+              cx: wing.cx - Math.cos(angLong) * 4.5,
+              cz: wing.cz - Math.sin(angLong) * 4.5,
+            }
+          : wing;
+      addWing(bldg, shiftedWing, wing.length * wing.width >= largestArea - 0.1);
     });
   }
 

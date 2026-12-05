@@ -593,7 +593,7 @@ export function createUI(
 
     const initCastSender = () => {
       const fw = cw.cast?.framework;
-      if (!fw || castContext) return;
+      if (!fw?.CastContext || castContext) return;
       const ctx = fw.CastContext.getInstance();
       ctx.setOptions({
         receiverApplicationId: CAST_APP_ID,
@@ -634,13 +634,13 @@ export function createUI(
       castContext = ctx;
     };
 
-    if (cw.cast?.framework || cw.__gCastReady) {
+    if (cw.cast?.framework?.CastContext || cw.__gCastReady) {
       initCastSender();
     }
     window.addEventListener('gcast-ready', () => initCastSender());
 
     castBtn.addEventListener('click', async () => {
-      if (!castContext && cw.cast?.framework) initCastSender();
+      if (!castContext && cw.cast?.framework?.CastContext) initCastSender();
       if (castContext) {
         const activeSession = castContext.getCurrentSession();
         if (activeSession || castConnecting) {

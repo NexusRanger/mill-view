@@ -102,7 +102,7 @@ async function init() {
           };
         }
       ).cast?.framework;
-      if (!castNs) return;
+      if (!castNs?.CastReceiverContext) return;
       const ctx = castNs.CastReceiverContext.getInstance();
       ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
         const raw = typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data);

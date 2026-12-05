@@ -1307,6 +1307,17 @@ async function init() {
       camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 3.0);
     }
 
+    // In Mill Pond view, lower the camera smoothly on the South side so the sky & moon stay in view
+    if (activePresetId === 'mill-pond' && !flight.active && controls.autoRotate) {
+      const southFactor = THREE.MathUtils.smoothstep(
+        camera.position.z - controls.target.z,
+        -20,
+        70
+      );
+      const desiredY = THREE.MathUtils.lerp(48, Math.max(groundAtCam + 6.0, 15.0), southFactor);
+      camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 3.0);
+    }
+
     const snowTarget = currentWeather.isSnow || christmasMode ? 1.0 : 0.0;
     if (Math.abs(snowTarget - snowCover) > 0.001) {
       snowCover += (snowTarget - snowCover) * Math.min(1, dt * 1.4);

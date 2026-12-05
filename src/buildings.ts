@@ -2254,37 +2254,37 @@ export function buildBuildings(
         engRidge.position.set(0.6, 6.96, 0);
         eng.add(engRidge);
 
-        // Tall multi-pane white industrial window centered under the gable peak (facing +Z courtyard)
+        // Tall multi-pane industrial window centered under the gable peak (using lit tallWinGlassMat)
         const frontZ = eD * 0.5;
-        const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.45, 0.14), dormerFrameMat);
+        const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.40, 0.08), dormerFrameMat);
         tallWinFrame.position.set(0.55, 3.85, frontZ + 0.02);
         eng.add(tallWinFrame);
-        const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.20, 0.16), skylightMat);
+        const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.26, 2.24, 0.12), tallWinGlassMat);
         tallWinGlass.position.set(0.55, 3.85, frontZ + 0.03);
         eng.add(tallWinGlass);
-        for (const bx of [-0.40, 0.0, 0.40]) {
-          const barV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.20, 0.18), dormerFrameMat);
+        for (const bx of [-0.32, 0.32]) {
+          const barV = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.24, 0.14), dormerFrameMat);
           barV.position.set(0.55 + bx, 3.85, frontZ + 0.03);
           eng.add(barV);
         }
         for (const by of [3.25, 3.85, 4.45]) {
-          const barH = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 0.18), dormerFrameMat);
+          const barH = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.035, 0.14), dormerFrameMat);
           barH.position.set(0.55, by, frontZ + 0.03);
           eng.add(barH);
         }
 
-        // Smaller lower-right white window beside the chimney porch & low-left window
-        const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.14), dormerFrameMat);
+        // Smaller lower-right window beside the chimney porch & low-left window
+        const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.02, 0.08), dormerFrameMat);
         rightWin.position.set(1.85, 1.40, frontZ + 0.02);
         eng.add(rightWin);
-        const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.16), skylightMat);
+        const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.90, 0.12), tallWinGlassMat);
         rightGlass.position.set(1.85, 1.40, frontZ + 0.03);
         eng.add(rightGlass);
 
-        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.68, 0.14), dormerFrameMat);
+        const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.68, 0.08), dormerFrameMat);
         leftWin.position.set(-2.45, 1.45, frontZ + 0.02);
         eng.add(leftWin);
-        const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.50, 0.16), skylightMat);
+        const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 0.12), tallWinGlassMat);
         leftGlass.position.set(-2.45, 1.45, frontZ + 0.03);
         eng.add(leftGlass);
 
@@ -2303,46 +2303,47 @@ export function buildBuildings(
         pierCap.position.set(pierX, pierY + 1.50, pierZ);
         pierCap.rotation.y = -angLong;
         group.add(pierCap);
-      }
 
-      // Little stone tunnel entrance right beside the left edge of the Engine House
-      {
-        const [tx, tz] = uvToXZ(-62.2, 13.0);
-        const tunY = sampleY(tx, tz);
+        // Little stone tunnel entrance right beside the left edge of the Engine House
+        const [tx, tz] = uvToXZ(-61.8, 12.0);
         const tunnel = new THREE.Group();
-        tunnel.position.set(tx, tunY, tz);
+        tunnel.position.set(tx, engBaseY, tz);
         tunnel.rotation.y = -angLong;
 
-        const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 1.8), stoneMat);
-        portalWall.position.y = 0.6;
+        const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.6, 5.2, 2.0), stoneMat);
+        portalWall.position.y = 0.8;
         portalWall.castShadow = true;
         portalWall.receiveShadow = true;
         tunnel.add(portalWall);
 
-        const portalCoping = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.16, 2.0), stoneMat);
-        portalCoping.position.y = 2.45;
+        const portalCoping = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 2.2), stoneMat);
+        portalCoping.position.y = 3.45;
         tunnel.add(portalCoping);
 
-        const tunHoleMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.96 });
-        const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16, 0, Math.PI), tunHoleMat);
-        tunArch.position.set(0, 1.15, 0.91);
+        const tunHoleMat = new THREE.MeshStandardMaterial({
+          color: 0x090b0e,
+          roughness: 0.96,
+          side: THREE.DoubleSide,
+        });
+        const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.98, 16, 0, Math.PI), tunHoleMat);
+        tunArch.position.set(0, 1.35, 1.02);
         tunnel.add(tunArch);
 
-        const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), tunHoleMat);
-        tunRect.position.set(0, 0.48, 0.91);
+        const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.55), tunHoleMat);
+        tunRect.position.set(0, 0.58, 1.02);
         tunnel.add(tunRect);
 
         const tunRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.86, 0.14, 8, 16, Math.PI),
+          new THREE.TorusGeometry(0.99, 0.16, 8, 16, Math.PI),
           stoneMat
         );
-        tunRing.position.set(0, 1.15, 0.91);
+        tunRing.position.set(0, 1.35, 1.02);
         tunnel.add(tunRing);
 
         const trackMat = new THREE.MeshStandardMaterial({ color: 0x8a7d68, roughness: 0.96 });
-        const track = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.2), trackMat);
-        track.rotation.x = -Math.PI / 2;
-        track.position.set(0, 0.04, 4.5);
+        const track = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 7.2), trackMat);
+        track.position.set(0, -0.25, 4.4);
+        track.rotation.x = 0.08;
         track.receiveShadow = true;
         tunnel.add(track);
 
@@ -2752,13 +2753,13 @@ export function buildBuildings(
 
       // Sage-green casement windows on front (+Z) facade
       const addSageWindow = (wx: number, wy: number, ww = 1.25, wh = 1.35) => {
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.12), sageFrameMat);
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.10), sageFrameMat);
         frame.position.set(wx, wy, cFrontZ + 0.02);
         cotGroup.add(frame);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(ww - 0.22, wh - 0.22, 0.14), skylightMat);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(ww - 0.18, wh - 0.18, 0.13), tallWinGlassMat);
         glass.position.set(wx, wy, cFrontZ + 0.03);
         cotGroup.add(glass);
-        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.06, wh - 0.20, 0.15), sageFrameMat);
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.05, wh - 0.18, 0.15), sageFrameMat);
         mullion.position.set(wx, wy, cFrontZ + 0.03);
         cotGroup.add(mullion);
       };

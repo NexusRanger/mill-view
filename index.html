@@ -31,7 +31,30 @@
         var isCastReceiver =
           navigator.userAgent.indexOf('CrKey') !== -1 ||
           /[?&](cast=1|cast_receiver=true)/.test(window.location.search);
-        if (isCastReceiver) return;
+        if (isCastReceiver) {
+          window.__pendingCastMessages = [];
+          window.__startCastReceiverEarly = function () {
+            try {
+              var fw = window.cast && window.cast.framework;
+              if (!fw || !fw.CastReceiverContext || window.__castReceiverStarted) return;
+              window.__castReceiverStarted = true;
+              var ctx = fw.CastReceiverContext.getInstance();
+              ctx.addCustomMessageListener('urn:x-cast:com.millview.state', function (ev) {
+                var raw = typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data);
+                if (typeof window.__onCastMillState === 'function') {
+                  window.__onCastMillState(raw);
+                } else {
+                  window.__pendingCastMessages.push(raw);
+                }
+              });
+              ctx.start({ disableIdleTimeout: true, maxInactivity: 86400 });
+            } catch (_) {}
+          };
+          document.write(
+            '<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" onload="window.__startCastReceiverEarly && window.__startCastReceiverEarly()"><\/script>'
+          );
+          return;
+        }
         window.__onGCastApiAvailable = function (isAvailable) {
           window.__gCastReady = Boolean(isAvailable);
           window.dispatchEvent(new CustomEvent('gcast-ready', { detail: Boolean(isAvailable) }));

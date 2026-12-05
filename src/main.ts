@@ -79,42 +79,55 @@ async function init() {
   let pendingCastPayload: string | null = null;
   if (isCastTv) {
     document.body.classList.add('cast-tv-mode');
-    // Start Google Cast Custom Receiver immediately so Chromecast never times out while 3D assets load
-    const receiverScript = document.createElement('script');
-    receiverScript.src =
-      '//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
-    receiverScript.async = true;
-    receiverScript.onload = () => {
-      const castNs = (
-        window as unknown as {
-          cast?: {
-            framework?: {
-              CastReceiverContext: {
-                getInstance: () => {
-                  addCustomMessageListener: (
-                    ns: string,
-                    fn: (ev: { data: unknown }) => void
-                  ) => void;
-                  start: (opts?: { disableIdleTimeout?: boolean; maxInactivity?: number }) => void;
+    const win = window as unknown as {
+      __castReceiverStarted?: boolean;
+      __pendingCastMessages?: string[];
+      __onCastMillState?: (raw: string) => void;
+      __startCastReceiverEarly?: () => void;
+    };
+    win.__onCastMillState = (raw: string) => {
+      if (castRemoteHandler) {
+        castRemoteHandler(raw);
+      } else {
+        pendingCastPayload = raw;
+      }
+    };
+    win.__startCastReceiverEarly?.();
+    if (!win.__castReceiverStarted) {
+      // Fallback if index.html early script wasn't active
+      const receiverScript = document.createElement('script');
+      receiverScript.src =
+        'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+      receiverScript.async = true;
+      receiverScript.onload = () => {
+        const castNs = (
+          window as unknown as {
+            cast?: {
+              framework?: {
+                CastReceiverContext: {
+                  getInstance: () => {
+                    addCustomMessageListener: (
+                      ns: string,
+                      fn: (ev: { data: unknown }) => void
+                    ) => void;
+                    start: (opts?: { disableIdleTimeout?: boolean; maxInactivity?: number }) => void;
+                  };
                 };
               };
             };
-          };
-        }
-      ).cast?.framework;
-      if (!castNs?.CastReceiverContext) return;
-      const ctx = castNs.CastReceiverContext.getInstance();
-      ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
-        const raw = typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data);
-        if (castRemoteHandler) {
-          castRemoteHandler(raw);
-        } else {
-          pendingCastPayload = raw;
-        }
-      });
-      ctx.start({ disableIdleTimeout: true, maxInactivity: 86400 });
-    };
-    document.head.appendChild(receiverScript);
+          }
+        ).cast?.framework;
+        if (!castNs?.CastReceiverContext || win.__castReceiverStarted) return;
+        win.__castReceiverStarted = true;
+        const ctx = castNs.CastReceiverContext.getInstance();
+        ctx.addCustomMessageListener('urn:x-cast:com.millview.state', (ev) => {
+          const raw = typeof ev.data === 'string' ? ev.data : JSON.stringify(ev.data);
+          win.__onCastMillState?.(raw);
+        });
+        ctx.start({ disableIdleTimeout: true, maxInactivity: 86400 });
+      };
+      document.head.appendChild(receiverScript);
+    }
   }
   await ensurePasswordUnlocked(appRoot, isCastTv);
   initAnalytics(isCastTv);
@@ -931,6 +944,12 @@ async function init() {
     };
 
     castRemoteHandler = applyRemoteState;
+    const queued = (window as unknown as { __pendingCastMessages?: string[] }).__pendingCastMessages;
+    if (queued && queued.length > 0) {
+      for (const raw of queued.splice(0, queued.length)) {
+        applyRemoteState(raw);
+      }
+    }
     if (pendingCastPayload) {
       applyRemoteState(pendingCastPayload);
       pendingCastPayload = null;

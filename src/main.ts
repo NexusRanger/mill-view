@@ -250,6 +250,8 @@ async function init() {
   ]);
 
   const dtmData = new Float32Array(dtmBuf);
+  const yieldCastFrame = () =>
+    isCastTv ? new Promise<void>((r) => window.setTimeout(r, 16)) : Promise.resolve();
 
   const lighting = buildLighting(scene, fastQualityMode);
   const terrain = buildTerrain(
@@ -259,13 +261,16 @@ async function init() {
     isCastTv ? 1 : renderer.capabilities.getMaxAnisotropy()
   );
   scene.add(terrain.group);
+  await yieldCastFrame();
 
   const buildings = buildBuildings(site, terrain.sampleY);
   scene.add(buildings.group);
+  await yieldCastFrame();
 
   const landscape = buildLandscape(site, terrain.sampleY, isCastTv);
   landscape.setFastMode(fastQualityMode);
   scene.add(landscape.group);
+  await yieldCastFrame();
 
   let activePresetId = initialPreset.id;
   let currentHour = 16.75; // Winter Dusk at 51.7°N
@@ -1199,7 +1204,11 @@ async function init() {
   }, 60_000);
 }
 
-if ('serviceWorker' in navigator) {
+if (
+  'serviceWorker' in navigator &&
+  navigator.userAgent.indexOf('CrKey') === -1 &&
+  !/[?&](cast=1|cast_receiver=true)/.test(window.location.search)
+) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => undefined);
   });

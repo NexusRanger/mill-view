@@ -47,12 +47,21 @@
                   window.__pendingCastMessages.push(raw);
                 }
               });
-              ctx.start({ disableIdleTimeout: true, maxInactivity: 86400 });
+              ctx.start({
+                disableIdleTimeout: true,
+                maxInactivity: 86400,
+                touchScreenOptimizedApp: true,
+                uiConfig: { touchScreenOptimizedApp: true },
+              });
             } catch (_) {}
           };
-          document.write(
-            '<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js" onload="window.__startCastReceiverEarly && window.__startCastReceiverEarly()"><\/script>'
-          );
+          var r = document.createElement('script');
+          r.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+          r.async = false;
+          r.onload = function () {
+            if (window.__startCastReceiverEarly) window.__startCastReceiverEarly();
+          };
+          document.head.appendChild(r);
           return;
         }
         window.__onGCastApiAvailable = function (isAvailable) {

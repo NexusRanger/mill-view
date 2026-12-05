@@ -271,16 +271,16 @@ input[type='range'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: 1 1 55%;
+  gap: 5px;
+  flex: 1 1 auto;
   width: auto;
-  min-width: 105px;
-  padding: 6px 10px;
-  border-radius: 9px;
+  min-width: 78px;
+  padding: 5px 8px;
+  border-radius: 7px;
   border: 1px solid rgba(223, 180, 106, 0.42);
   background: rgba(223, 180, 106, 0.14);
   color: var(--text-main);
-  font-size: 0.74rem;
+  font-size: 0.69rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -342,21 +342,60 @@ body.now-live-active #now-btn .live-dot {
   display: none;
 }
 
+.cast-help-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(130, 178, 228, 0.36);
+  background: rgba(96, 152, 214, 0.14);
+  color: #d8ecff;
+  font-size: 0.67rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cast-help-btn svg {
+  width: 12px;
+  height: 12px;
+  color: #7cc4ff;
+  flex-shrink: 0;
+}
+
+.cast-help-btn:hover {
+  background: rgba(96, 152, 214, 0.28);
+  border-color: rgba(140, 194, 248, 0.78);
+  color: #ffffff;
+}
+
+.cast-help-toast {
+  max-width: min(440px, calc(100vw - 32px));
+  border-radius: 14px;
+  padding: 10px 12px 10px 14px;
+  line-height: 1.4;
+}
+
 .refresh-btn {
   position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   width: auto;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 5px 7px;
   border-radius: 5px;
   border: 1px solid rgba(52, 211, 153, 0.38);
   background: rgba(16, 185, 129, 0.14);
   color: #a7f3d0;
-  font-size: 0.72rem;
+  font-size: 0.67rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -1001,6 +1040,7 @@ body.christmas-mode .christmas-garland {
 .panel-toggle-btn:focus,
 .now-btn:focus,
 .refresh-btn:focus,
+.cast-help-btn:focus,
 .christmas-btn:focus,
 .weather-dash-btn:focus,
 .chip-btn:focus,

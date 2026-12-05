@@ -347,6 +347,13 @@ export function createUI(
             </svg>
             <span id="refresh-label">Refresh</span>
           </button>
+          <button type="button" class="cast-help-btn" id="cast-help-btn" title="How to cast to TV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
+              <line x1="2" y1="20" x2="2.01" y2="20" />
+            </svg>
+            <span>Cast</span>
+          </button>
           <button type="button" class="christmas-btn" id="christmas-btn">
             <span>✦</span>
             <span>Christmas</span>
@@ -432,6 +439,7 @@ export function createUI(
   const nowBtn = panel.querySelector('#now-btn') as HTMLButtonElement;
   const refreshBtn = panel.querySelector('#refresh-btn') as HTMLButtonElement;
   const refreshLabel = panel.querySelector('#refresh-label') as HTMLElement;
+  const castHelpBtn = panel.querySelector('#cast-help-btn') as HTMLButtonElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
@@ -533,12 +541,43 @@ export function createUI(
     const currentScriptSrc =
       document.querySelector('script[type="module"][src*="assets/index-"]')?.getAttribute('src') || '';
 
+    let updateToastShown = false;
+    const updateToast = document.createElement('div');
+    updateToast.className = 'now-fs-toast glass';
+    updateToast.innerHTML = `
+      <span>Update available — includes Cast guide &amp; latest 3D updates</span>
+      <button type="button" class="now-fs-go">Update</button>
+      <button type="button" class="now-fs-close" aria-label="Dismiss">×</button>
+    `;
+    root.appendChild(updateToast);
+    let updateToastTimer: number | null = null;
+    const hideUpdateToast = () => {
+      updateToast.classList.remove('visible');
+      if (updateToastTimer !== null) {
+        window.clearTimeout(updateToastTimer);
+        updateToastTimer = null;
+      }
+    };
+    const triggerReload = () => {
+      const u = new URL(window.location.href);
+      u.searchParams.set('_r', String(Date.now()));
+      window.location.replace(u.toString());
+    };
+    updateToast.querySelector('.now-fs-go')?.addEventListener('click', triggerReload);
+    updateToast.querySelector('.now-fs-close')?.addEventListener('click', hideUpdateToast);
+
     const setUpdateAvailable = (available: boolean) => {
       refreshBtn.classList.toggle('update-available', available);
       refreshBtn.title = available
-        ? 'Update available · Click to reload latest 3D view'
+        ? 'Update available (includes Cast guide) · Click to reload latest 3D view'
         : 'Up to date · Click to refresh';
       refreshLabel.textContent = available ? 'Update' : 'Refresh';
+      if (available && !updateToastShown) {
+        updateToastShown = true;
+        updateToast.classList.add('visible');
+        if (updateToastTimer !== null) window.clearTimeout(updateToastTimer);
+        updateToastTimer = window.setTimeout(hideUpdateToast, 8000);
+      }
     };
 
     const checkForUpdates = async () => {
@@ -562,10 +601,33 @@ export function createUI(
       if (document.visibilityState === 'visible') void checkForUpdates();
     });
 
-    refreshBtn.addEventListener('click', () => {
-      const u = new URL(window.location.href);
-      u.searchParams.set('_r', String(Date.now()));
-      window.location.replace(u.toString());
+    refreshBtn.addEventListener('click', triggerReload);
+
+    const castHelpToast = document.createElement('div');
+    castHelpToast.className = 'now-fs-toast glass cast-help-toast';
+    castHelpToast.innerHTML = `
+      <span>Direct Cast is unavailable for this 3D view (too data-heavy for Cast receivers). To show on a TV, use Chrome's <strong>⋮ → Cast… → Cast tab</strong> on a PC/Mac, or <strong>Screen Cast / Smart View</strong> in Quick Settings on an Android tablet.</span>
+      <button type="button" class="now-fs-close" aria-label="Dismiss">×</button>
+    `;
+    root.appendChild(castHelpToast);
+    let castHelpTimer: number | null = null;
+    const hideCastHelp = () => {
+      castHelpToast.classList.remove('visible');
+      if (castHelpTimer !== null) {
+        window.clearTimeout(castHelpTimer);
+        castHelpTimer = null;
+      }
+    };
+    castHelpToast.querySelector('.now-fs-close')?.addEventListener('click', hideCastHelp);
+    castHelpBtn.addEventListener('click', () => {
+      if (castHelpToast.classList.contains('visible')) {
+        hideCastHelp();
+        return;
+      }
+      hideNowFsToast();
+      castHelpToast.classList.add('visible');
+      if (castHelpTimer !== null) window.clearTimeout(castHelpTimer);
+      castHelpTimer = window.setTimeout(hideCastHelp, 10000);
     });
   }
 

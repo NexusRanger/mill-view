@@ -124,11 +124,14 @@ async function init() {
     isCastTv || window.innerWidth <= 768 || (navigator.hardwareConcurrency ?? 8) <= 4;
   const targetPixelRatio = (cast: boolean, fast: boolean) =>
     cast
-      ? Math.min(window.devicePixelRatio, 1.5)
+      ? Math.min(window.devicePixelRatio, 1.0)
       : fast
       ? Math.min(window.devicePixelRatio, 1.2)
       : Math.min(window.devicePixelRatio, 1.5);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !isCastTv,
+    powerPreference: 'high-performance',
+  });
   renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = true;
@@ -144,12 +147,14 @@ async function init() {
 
   const scene = new THREE.Scene();
 
-  // Image-Based Lighting for photorealistic window glass & slate reflections
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.52;
-  pmrem.dispose();
+  // Image-Based Lighting for photorealistic window glass & slate reflections (skipped on Cast TV to save VRAM)
+  if (!isCastTv) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.52;
+    pmrem.dispose();
+  }
 
   const paramPreset = urlParams.get('preset');
   const initialPreset =
@@ -179,20 +184,24 @@ async function init() {
   controls.target.set(...initialPreset.target);
   controls.update();
 
-  // Filmic post-processing with subtle bloom for sunlit water & warm evening windows
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(
-      Math.max(1, Math.floor(window.innerWidth * 0.5)),
-      Math.max(1, Math.floor(window.innerHeight * 0.5))
-    ),
-    0.22,
-    0.55,
-    0.84
-  );
-  composer.addPass(bloomPass);
-  composer.addPass(new OutputPass());
+  // Filmic post-processing with subtle bloom (skipped on Cast TV to avoid GPU OOM on Shield/Chromecast)
+  const composer = isCastTv ? null : new EffectComposer(renderer);
+  const bloomPass = isCastTv
+    ? null
+    : new UnrealBloomPass(
+        new THREE.Vector2(
+          Math.max(1, Math.floor(window.innerWidth * 0.5)),
+          Math.max(1, Math.floor(window.innerHeight * 0.5))
+        ),
+        0.22,
+        0.55,
+        0.84
+      );
+  if (composer && bloomPass) {
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
 
   let lastViewportW = 0;
   let lastViewportH = 0;
@@ -209,9 +218,9 @@ async function init() {
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
-    composer.setPixelRatio(pr);
-    composer.setSize(w, h);
-    bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+    composer?.setPixelRatio(pr);
+    composer?.setSize(w, h);
+    bloomPass?.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
   };
   syncRendererSize(true);
 
@@ -1115,7 +1124,7 @@ async function init() {
     );
     buildings.updateChristmas(elapsed);
     buildings.updateWaterwheel(dt);
-    if (castPerfMode || fastQualityMode) {
+    if (castPerfMode || fastQualityMode || !composer) {
       renderer.render(scene, camera);
     } else {
       composer.render();

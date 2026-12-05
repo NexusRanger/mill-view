@@ -542,8 +542,13 @@ export function createUI(
         autoJoinPolicy?: string;
         resumeSavedSession?: boolean;
       }) => void;
-      addEventListener: (type: string, fn: (ev: { sessionState: string }) => void) => void;
+      addEventListener: (
+        type: string,
+        fn: (ev: { sessionState?: string; castState?: string }) => void
+      ) => void;
       getCurrentSession: () => CastSessionLike | null;
+      getCastState?: () => string;
+      endCurrentSession?: (stopCasting: boolean) => void;
       requestSession: () => Promise<void>;
     }
     interface CastWindow extends Window {
@@ -551,7 +556,16 @@ export function createUI(
       cast?: {
         framework?: {
           CastContext: { getInstance: () => CastContextLike };
-          CastContextEventType: { SESSION_STATE_CHANGED: string };
+          CastContextEventType: {
+            SESSION_STATE_CHANGED: string;
+            CAST_STATE_CHANGED?: string;
+          };
+          CastState?: {
+            NO_DEVICES_AVAILABLE: string;
+            NOT_CONNECTED: string;
+            CONNECTING: string;
+            CONNECTED: string;
+          };
           SessionState: {
             SESSION_STARTED: string;
             SESSION_RESUMED: string;
@@ -567,9 +581,11 @@ export function createUI(
     }
     const cw = window as CastWindow;
     let castContext: CastContextLike | null = null;
+    let castConnecting = false;
     let presConn: { send: (msg: string) => void; close: () => void; onclose: (() => void) | null } | null = null;
 
     const setCastUiActive = (active: boolean, send?: (msg: string) => void) => {
+      castConnecting = false;
       castBtn.classList.toggle('active', active);
       castLabel.textContent = active ? 'Casting' : 'Cast';
       actions.onCastActiveChange?.(active, send);
@@ -602,6 +618,19 @@ export function createUI(
           setCastUiActive(false);
         }
       });
+      if (fw.CastContextEventType.CAST_STATE_CHANGED && fw.CastState) {
+        const cs = fw.CastState;
+        ctx.addEventListener(fw.CastContextEventType.CAST_STATE_CHANGED, (ev) => {
+          if (ev.castState === cs.CONNECTING) {
+            castConnecting = true;
+            castLabel.textContent = 'Connecting…';
+          } else if (ev.castState === cs.NOT_CONNECTED || ev.castState === cs.NO_DEVICES_AVAILABLE) {
+            if (castConnecting || castBtn.classList.contains('active')) {
+              setCastUiActive(false);
+            }
+          }
+        });
+      }
       castContext = ctx;
     };
 
@@ -614,17 +643,31 @@ export function createUI(
       if (!castContext && cw.cast?.framework) initCastSender();
       if (castContext) {
         const activeSession = castContext.getCurrentSession();
-        if (activeSession) {
-          activeSession.endSession(true);
+        if (activeSession || castConnecting) {
+          try {
+            activeSession?.endSession(true);
+            castContext.endCurrentSession?.(true);
+          } catch {
+            // ignore
+          }
           setCastUiActive(false);
           return;
         }
+        castConnecting = true;
+        castLabel.textContent = 'Connecting…';
         try {
-          await castContext.requestSession();
+          await Promise.race([
+            castContext.requestSession(),
+            new Promise<never>((_, reject) =>
+              window.setTimeout(() => reject({ code: 'timeout' }), 20000)
+            ),
+          ]);
         } catch (err) {
           const code = typeof err === 'string' ? err : (err as { code?: string })?.code;
+          setCastUiActive(false);
           if (code && code !== 'cancel') {
-            liveStatus.textContent = `Cast unavailable (${code})`;
+            liveStatus.textContent =
+              code === 'timeout' ? 'Cast timed out — try again' : `Cast unavailable (${code})`;
           }
         }
         return;

@@ -27,12 +27,21 @@
       rel="stylesheet"
     />
     <script>
-      window.__onGCastApiAvailable = function (isAvailable) {
-        window.__gCastReady = Boolean(isAvailable);
-        window.dispatchEvent(new CustomEvent('gcast-ready', { detail: Boolean(isAvailable) }));
-      };
+      (function () {
+        var isCastReceiver =
+          navigator.userAgent.indexOf('CrKey') !== -1 ||
+          /[?&](cast=1|cast_receiver=true)/.test(window.location.search);
+        if (isCastReceiver) return;
+        window.__onGCastApiAvailable = function (isAvailable) {
+          window.__gCastReady = Boolean(isAvailable);
+          window.dispatchEvent(new CustomEvent('gcast-ready', { detail: Boolean(isAvailable) }));
+        };
+        var s = document.createElement('script');
+        s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+        s.async = true;
+        document.head.appendChild(s);
+      })();
     </script>
-    <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" async></script>
   </head>
   <body>
     <div id="app"></div>

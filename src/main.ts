@@ -66,6 +66,12 @@ const PRESETS: CameraPreset[] = [
     position: [-54, 268, 70],
     target: [0, 5, -35],
   },
+  {
+    id: 'tour',
+    label: 'Tour',
+    position: [-82, 24, -18],
+    target: [-38, 6, -40],
+  },
 ];
 
 async function init() {
@@ -463,7 +469,102 @@ async function init() {
       z: -182.0,
       camOffset: [-16, 22, 34],
     },
+    {
+      id: 'south-entrance',
+      title: 'South Entrance',
+      subtitle: 'A46 Southern Access · Dunkirk Mills',
+      description:
+        'Southern driveway entrance off the A46, crossing the stream bridge toward the Mill Pond and Coopers Mill.',
+      x: -38.0,
+      y: 6.0,
+      z: -40.0,
+      camOffset: [-44, 18, 22],
+    },
+    {
+      id: 'north-entrance',
+      title: 'North Entrance',
+      subtitle: 'A46 Northern Access · Dunkirk Mills',
+      description:
+        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park.',
+      x: -114.0,
+      y: 6.0,
+      z: -172.0,
+      camOffset: [-38, 18, 20],
+    },
+    {
+      id: 'path-to-nailsworth',
+      title: 'Path to Nailsworth',
+      subtitle: 'Tunnel Entrance · Walkers Courtyard',
+      description:
+        'Historic stone tunnel portal at the top of the gravel track beside the Engine House, leading toward Nailsworth.',
+      x: -27.0,
+      y: 5.2,
+      z: -152.7,
+      camOffset: [-19, 7, 15],
+    },
   ];
+
+  interface TourStop {
+    poiId: string;
+    labelOverride?: string;
+    pos: THREE.Vector3;
+    target: THREE.Vector3;
+  }
+  const TOUR_STOPS: TourStop[] = [
+    {
+      poiId: 'south-entrance',
+      pos: new THREE.Vector3(-82, 24, -18),
+      target: new THREE.Vector3(-38, 6, -40),
+    },
+    {
+      poiId: 'north-entrance',
+      pos: new THREE.Vector3(-152, 24, -152),
+      target: new THREE.Vector3(-114, 6, -172),
+    },
+    {
+      poiId: 'visitor-car-park',
+      pos: new THREE.Vector3(-92, 22, -148),
+      target: new THREE.Vector3(-76, 5, -182),
+    },
+    {
+      poiId: 'path-to-nailsworth',
+      pos: new THREE.Vector3(-46, 12, -138),
+      target: new THREE.Vector3(-27, 5.2, -152.7),
+    },
+    {
+      poiId: 'walkers',
+      labelOverride: 'Walkers Mill',
+      pos: new THREE.Vector3(-52, 26, -128),
+      target: new THREE.Vector3(-17.5, 14, -136.3),
+    },
+    {
+      poiId: 'playnes',
+      labelOverride: 'Playnes Mill',
+      pos: new THREE.Vector3(-68, 26, -86),
+      target: new THREE.Vector3(-24.2, 13, -109),
+    },
+    {
+      poiId: 'middlemoor',
+      labelOverride: 'Middlemoor Mill',
+      pos: new THREE.Vector3(-54, 26, -56),
+      target: new THREE.Vector3(-8.6, 13, -81.1),
+    },
+    {
+      poiId: 'coopers',
+      labelOverride: 'Coopers Mill',
+      pos: new THREE.Vector3(-36, 25, -24),
+      target: new THREE.Vector3(6, 13, -57.1),
+    },
+  ];
+  const tourMode = {
+    active: initialPreset.id === 'tour',
+    stopIdx: 0,
+    phase: 'pause' as 'move' | 'pause',
+    t: 0,
+    moveDuration: 3.4,
+    pauseDuration: 1.5,
+    shownPoiIdx: -1,
+  };
 
   // Smooth camera flight state
   interface FlightState {
@@ -589,9 +690,28 @@ async function init() {
     flight.active = true;
   };
 
+  let uiRef: ReturnType<typeof createUI> | null = null;
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
     const orbitEnabled = autoOrbitMode !== 'off';
+    if (preset.id !== 'tour') {
+      tourMode.active = false;
+      tourMode.shownPoiIdx = -1;
+      uiRef?.setTourPoi(null);
+    }
+    if (preset.id === 'tour') {
+      panMode.active = false;
+      frontPanMode.active = false;
+      controls.autoRotate = false;
+      tourMode.active = true;
+      tourMode.stopIdx = 0;
+      tourMode.phase = 'pause';
+      tourMode.t = 0;
+      tourMode.shownPoiIdx = -1;
+      uiRef?.setTourPoi(null);
+      flyTo(preset.position, preset.target, 1.25);
+      return;
+    }
     if (preset.id === 'pan') {
       frontPanMode.active = false;
       panMode.active = orbitEnabled;
@@ -817,6 +937,12 @@ async function init() {
         if (!enabled) {
           panMode.active = false;
           frontPanMode.active = false;
+          tourMode.active = false;
+          controls.autoRotate = false;
+        } else if (activePresetId === 'tour') {
+          tourMode.active = true;
+          panMode.active = false;
+          frontPanMode.active = false;
           controls.autoRotate = false;
         } else if (activePresetId === 'pan') {
           panMode.active = true;
@@ -885,6 +1011,7 @@ async function init() {
       christmasAvailable: christmasAvailable || (isCastTv && christmasMode),
     }
   );
+  uiRef = ui;
 
   // Default Christmas mode 24 – 28 Dec (or when previewing with ?xmas=1)
   if (!isCastTv && (xmasPreview || isChristmasDefaultOn())) {
@@ -997,9 +1124,13 @@ async function init() {
     panDownY = e.clientY;
   });
   renderer.domElement.addEventListener('pointermove', (e) => {
-    if ((panMode.active || frontPanMode.active) && e.buttons !== 0 && Math.hypot(e.clientX - panDownX, e.clientY - panDownY) > 6) {
+    if ((panMode.active || frontPanMode.active || tourMode.active) && e.buttons !== 0 && Math.hypot(e.clientX - panDownX, e.clientY - panDownY) > 6) {
       panMode.active = false;
       frontPanMode.active = false;
+      if (tourMode.active) {
+        tourMode.active = false;
+        ui.setTourPoi(null);
+      }
     }
   });
   renderer.domElement.addEventListener(
@@ -1007,6 +1138,10 @@ async function init() {
     () => {
       if (panMode.active) panMode.active = false;
       if (frontPanMode.active) frontPanMode.active = false;
+      if (tourMode.active) {
+        tourMode.active = false;
+        ui.setTourPoi(null);
+      }
     },
     { passive: true }
   );
@@ -1100,6 +1235,39 @@ async function init() {
         frontPanTarget.z + Math.sin(angle) * frontRadius
       );
       controls.target.copy(frontPanTarget);
+    } else if (tourMode.active) {
+      const stop = TOUR_STOPS[tourMode.stopIdx];
+      if (tourMode.phase === 'pause') {
+        if (tourMode.shownPoiIdx !== tourMode.stopIdx) {
+          tourMode.shownPoiIdx = tourMode.stopIdx;
+          const basePoi = displayPois.find((p) => p.id === stop.poiId);
+          if (basePoi) {
+            ui.setTourPoi(stop.labelOverride ? { ...basePoi, title: stop.labelOverride } : basePoi);
+          }
+        }
+        camera.position.copy(stop.pos);
+        controls.target.copy(stop.target);
+        tourMode.t += dt;
+        if (tourMode.t >= tourMode.pauseDuration) {
+          tourMode.phase = 'move';
+          tourMode.t = 0;
+          ui.setTourPoi(null);
+        }
+      } else {
+        const nextIdx = (tourMode.stopIdx + 1) % TOUR_STOPS.length;
+        const nextStop = TOUR_STOPS[nextIdx];
+        const speedScale = Math.max(0.45, getOrbitSpeedScale());
+        tourMode.t = Math.min(1, tourMode.t + (dt * speedScale) / tourMode.moveDuration);
+        const t = tourMode.t;
+        const u = t * t * t * (t * (t * 6 - 15) + 10);
+        camera.position.lerpVectors(stop.pos, nextStop.pos, u);
+        controls.target.lerpVectors(stop.target, nextStop.target, u);
+        if (tourMode.t >= 1) {
+          tourMode.stopIdx = nextIdx;
+          tourMode.phase = 'pause';
+          tourMode.t = 0;
+        }
+      }
     }
 
     controls.update(dt);

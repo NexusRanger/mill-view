@@ -35,6 +35,7 @@ export interface UIActions {
 export interface UIController {
   updatePoiPositions: (camera: THREE.Camera) => void;
   setActivePreset: (presetId: string) => void;
+  setTourPoi: (poi: PoiData | null) => void;
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
   setChristmasActive: (active: boolean) => void;
   setChristmasAvailable: (available: boolean) => void;
@@ -982,6 +983,15 @@ export function createUI(
       });
     },
     setActivePreset,
+    setTourPoi: (poi: PoiData | null) => {
+      if (poi) {
+        showPoiCard(poi);
+      } else {
+        infoCard.classList.add('hidden');
+        selectedPoiId = null;
+        poiElements.forEach(({ el }) => el.classList.remove('selected'));
+      }
+    },
     syncState: syncVisualControls,
     setChristmasActive: (active: boolean) => {
       christmasActive = active;

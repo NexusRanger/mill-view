@@ -1114,6 +1114,17 @@ async function init() {
       camera.position.y = groundAtCam + 2.2;
     }
 
+    // In Georgian Mill view, lift the camera smoothly on the East side so it clears the hillside trees
+    if (activePresetId === 'georgian-mill' && !flight.active && controls.autoRotate) {
+      const eastFactor = THREE.MathUtils.smoothstep(
+        camera.position.x - controls.target.x,
+        -15,
+        45
+      );
+      const desiredY = THREE.MathUtils.lerp(34, Math.max(groundAtCam + 28, 60), eastFactor);
+      camera.position.y += (desiredY - camera.position.y) * Math.min(1, dt * 3.0);
+    }
+
     const snowTarget = currentWeather.isSnow || christmasMode ? 1.0 : 0.0;
     if (Math.abs(snowTarget - snowCover) > 0.001) {
       snowCover += (snowTarget - snowCover) * Math.min(1, dt * 1.4);

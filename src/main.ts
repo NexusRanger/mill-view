@@ -697,6 +697,7 @@ async function init() {
     if (preset.id !== 'tour') {
       tourMode.active = false;
       tourMode.shownPoiIdx = -1;
+      document.body.classList.remove('tour-active');
       uiRef?.setTourPoi(null);
     }
     if (preset.id === 'tour') {
@@ -708,6 +709,7 @@ async function init() {
       tourMode.phase = 'pause';
       tourMode.t = 0;
       tourMode.shownPoiIdx = -1;
+      document.body.classList.add('tour-active');
       uiRef?.setTourPoi(null);
       uiRef?.setPanelCollapsed(true);
       flyTo(preset.position, preset.target, 1.25);
@@ -1130,6 +1132,7 @@ async function init() {
       frontPanMode.active = false;
       if (tourMode.active) {
         tourMode.active = false;
+        document.body.classList.remove('tour-active');
         ui.setTourPoi(null);
       }
     }
@@ -1141,6 +1144,7 @@ async function init() {
       if (frontPanMode.active) frontPanMode.active = false;
       if (tourMode.active) {
         tourMode.active = false;
+        document.body.classList.remove('tour-active');
         ui.setTourPoi(null);
       }
     },
@@ -1263,6 +1267,15 @@ async function init() {
         const u = t * t * t * (t * (t * 6 - 15) + 10);
         camera.position.lerpVectors(stop.pos, nextStop.pos, u);
         controls.target.lerpVectors(stop.target, nextStop.target, u);
+        if (t >= 0.78 && tourMode.shownPoiIdx !== nextIdx) {
+          tourMode.shownPoiIdx = nextIdx;
+          const nextPoi = displayPois.find((p) => p.id === nextStop.poiId);
+          if (nextPoi) {
+            ui.setTourPoi(
+              nextStop.labelOverride ? { ...nextPoi, title: nextStop.labelOverride } : nextPoi
+            );
+          }
+        }
         if (tourMode.t >= 1) {
           tourMode.stopIdx = nextIdx;
           tourMode.phase = 'pause';

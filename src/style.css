@@ -600,6 +600,11 @@ body.tv-fullscreen.tv-idle .controls-hint {
   transform: translateY(-10px);
 }
 
+body.tv-fullscreen.tv-idle.tour-active .info-card:not(.hidden) {
+  opacity: 1 !important;
+  transform: none;
+}
+
 body.tv-fullscreen.tv-idle .preset-bar {
   opacity: 0 !important;
   pointer-events: none !important;

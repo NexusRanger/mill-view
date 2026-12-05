@@ -2207,8 +2207,8 @@ export function buildBuildings(
 
       // Red-brick Engine House beside the tall red-brick chimney & porch (asymmetric single-gable frontage)
       {
-        const [ex, ez] = uvToXZ(-55.8, 16.5);
-        const engBaseY = sampleY(...uvToXZ(-55.8, 12.0));
+        const [ex, ez] = uvToXZ(-55.2, 16.5);
+        const engBaseY = sampleY(...uvToXZ(-55.2, 12.0));
         const eng = new THREE.Group();
         eng.position.set(ex, engBaseY, ez);
         // -angLong aligns local +X -> +u (toward chimney), -X -> -u (toward tunnel), +Z -> -v (facing courtyard)
@@ -2216,14 +2216,14 @@ export function buildBuildings(
 
         const eD = 9.0; // depth along v (-Z into hillside, +Z facing courtyard)
         const ePlinth = 3.5;
-        // Asymmetric profile in local (x, y): low left eave (-4.8, 2.0) -> peak (0.6, 6.9) -> shoulder (2.6, 4.9) -> link to chimney (4.4, 4.9)
+        // Asymmetric profile in local (x, y): low left eave (-4.3, 2.0) -> peak (0.4, 6.9) -> shoulder (2.3, 4.9) -> link to chimney (3.8, 4.9)
         const engShape = new THREE.Shape();
-        engShape.moveTo(-4.8, -ePlinth);
-        engShape.lineTo(4.4, -ePlinth);
-        engShape.lineTo(4.4, 4.9);
-        engShape.lineTo(2.6, 4.9);
-        engShape.lineTo(0.6, 6.9);
-        engShape.lineTo(-4.8, 2.0);
+        engShape.moveTo(-4.3, -ePlinth);
+        engShape.lineTo(3.8, -ePlinth);
+        engShape.lineTo(3.8, 4.9);
+        engShape.lineTo(2.3, 4.9);
+        engShape.lineTo(0.4, 6.9);
+        engShape.lineTo(-4.3, 2.0);
         engShape.closePath();
 
         const engGeo = new THREE.ExtrudeGeometry(engShape, { depth: eD, bevelEnabled: false });
@@ -2246,12 +2246,12 @@ export function buildBuildings(
           slab.receiveShadow = true;
           eng.add(slab);
         };
-        addSlopeRoof(-5.0, 1.82, 0.6, 6.9, 0.25);
-        addSlopeRoof(0.6, 6.9, 2.75, 4.75, 0.18);
-        addSlopeRoof(2.6, 4.9, 4.4, 4.9, 0.0);
+        addSlopeRoof(-4.5, 1.82, 0.4, 6.9, 0.25);
+        addSlopeRoof(0.4, 6.9, 2.45, 4.75, 0.18);
+        addSlopeRoof(2.3, 4.9, 3.8, 4.9, 0.0);
 
         const engRidge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, eD + 0.44), ridgeMat);
-        engRidge.position.set(0.6, 6.96, 0);
+        engRidge.position.set(0.4, 6.96, 0);
         eng.add(engRidge);
 
         // Tall multi-pane industrial window centered under the gable peak (using lit tallWinGlassMat)
@@ -2304,20 +2304,20 @@ export function buildBuildings(
         pierCap.rotation.y = -angLong;
         group.add(pierCap);
 
-        // Little stone tunnel entrance right beside the left edge of the Engine House
-        const [tx, tz] = uvToXZ(-61.8, 12.0);
+        // Little stone tunnel entrance up the gravel path beside the left edge of the Engine House
+        const [tx, tz] = uvToXZ(-61.8, 16.2);
         const tunnel = new THREE.Group();
-        tunnel.position.set(tx, engBaseY, tz);
+        tunnel.position.set(tx, engBaseY + 0.55, tz);
         tunnel.rotation.y = -angLong;
 
-        const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.6, 5.2, 2.0), stoneMat);
-        portalWall.position.y = 0.8;
+        const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5.0, 2.0), stoneMat);
+        portalWall.position.y = 0.7;
         portalWall.castShadow = true;
         portalWall.receiveShadow = true;
         tunnel.add(portalWall);
 
-        const portalCoping = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 2.2), stoneMat);
-        portalCoping.position.y = 3.45;
+        const portalCoping = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 2.2), stoneMat);
+        portalCoping.position.y = 3.25;
         tunnel.add(portalCoping);
 
         const tunHoleMat = new THREE.MeshStandardMaterial({
@@ -2325,25 +2325,25 @@ export function buildBuildings(
           roughness: 0.96,
           side: THREE.DoubleSide,
         });
-        const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.98, 16, 0, Math.PI), tunHoleMat);
-        tunArch.position.set(0, 1.35, 1.02);
+        const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.95, 16, 0, Math.PI), tunHoleMat);
+        tunArch.position.set(0, 1.25, 1.02);
         tunnel.add(tunArch);
 
-        const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.55), tunHoleMat);
-        tunRect.position.set(0, 0.58, 1.02);
+        const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.90, 1.45), tunHoleMat);
+        tunRect.position.set(0, 0.52, 1.02);
         tunnel.add(tunRect);
 
         const tunRing = new THREE.Mesh(
-          new THREE.TorusGeometry(0.99, 0.16, 8, 16, Math.PI),
+          new THREE.TorusGeometry(0.96, 0.16, 8, 16, Math.PI),
           stoneMat
         );
-        tunRing.position.set(0, 1.35, 1.02);
+        tunRing.position.set(0, 1.25, 1.02);
         tunnel.add(tunRing);
 
         const trackMat = new THREE.MeshStandardMaterial({ color: 0x8a7d68, roughness: 0.96 });
-        const track = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 7.2), trackMat);
-        track.position.set(0, -0.25, 4.4);
-        track.rotation.x = 0.08;
+        const track = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 7.6), trackMat);
+        track.position.set(0, -0.38, 4.6);
+        track.rotation.x = 0.10;
         track.receiveShadow = true;
         tunnel.add(track);
 
@@ -2697,12 +2697,15 @@ export function buildBuildings(
       cotGroup.position.set(cw.cx, cw.baseY, cw.cz);
       cotGroup.rotation.y = -cw.angle;
 
-      const cL = cw.length;
+      const cL = 11.8;
       const cW = cw.width;
       const cEave = 5.2;
       const cRoofH = 2.8;
       const cPlinth = 3.2;
       const cFrontZ = cW * 0.5;
+      // Shift cottage slightly away from the tunnel path (-X in cottage local space) so the gravel track & tunnel are clear
+      cotGroup.position.x -= Math.cos(-cw.angle) * 1.4;
+      cotGroup.position.z += Math.sin(-cw.angle) * 1.4;
 
       const creamRenderMat = new THREE.MeshStandardMaterial({
         color: 0xe6ddd0,

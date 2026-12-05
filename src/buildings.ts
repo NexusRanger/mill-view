@@ -256,6 +256,16 @@ export function buildBuildings(
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
+
+  const archFlowItems: {
+    mesh: THREE.Mesh;
+    mat: THREE.MeshBasicMaterial;
+    phase: number;
+    speed: number;
+    lane: number;
+    baseY: number;
+    maxOpacity: number;
+  }[] = [];
   const doorLanternGroundGlowMat = new THREE.MeshBasicMaterial({
     map: softGlowTex,
     color: 0xffb44c,
@@ -1075,6 +1085,60 @@ export function buildBuildings(
         inletWater.position.set(-7.85, walkY - 1.15, 6.325);
         inletWater.receiveShadow = true;
         playnesWalkGroup.add(inletWater);
+
+        // Animated water & foam streaks flowing out of the culvert arch (lx = -6.3) into the tailrace pool
+        {
+          const foamMouth = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.45, 1.35),
+            new THREE.MeshBasicMaterial({
+              map: softGlowTex,
+              color: 0xd8eef6,
+              transparent: true,
+              opacity: 0.48,
+              depthWrite: false,
+            })
+          );
+          foamMouth.rotation.x = -Math.PI / 2;
+          foamMouth.position.set(-6.3, walkY - 1.12, 5.55);
+          foamMouth.renderOrder = 2;
+          playnesWalkGroup.add(foamMouth);
+
+          const streakGeom = new THREE.PlaneGeometry(0.32, 1.45);
+          const streakSpecs: [number, number, number, number][] = [
+            [-0.42, 0.0, 0.38, 0.62],
+            [0.0, 0.14, 0.44, 0.72],
+            [0.42, 0.28, 0.38, 0.62],
+            [-0.22, 0.42, 0.41, 0.58],
+            [0.24, 0.56, 0.42, 0.58],
+            [-0.50, 0.68, 0.35, 0.48],
+            [0.02, 0.78, 0.46, 0.68],
+            [0.48, 0.88, 0.35, 0.48],
+            [-0.14, 0.22, 0.39, 0.52],
+            [0.16, 0.64, 0.40, 0.52],
+          ];
+          for (const [lane, phase, speed, maxOpacity] of streakSpecs) {
+            const mat = new THREE.MeshBasicMaterial({
+              map: softGlowTex,
+              color: 0xe6f5fa,
+              transparent: true,
+              opacity: maxOpacity,
+              depthWrite: false,
+            });
+            const mesh = new THREE.Mesh(streakGeom, mat);
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.renderOrder = 2;
+            playnesWalkGroup.add(mesh);
+            archFlowItems.push({
+              mesh,
+              mat,
+              phase,
+              speed,
+              lane,
+              baseY: walkY - 1.115,
+              maxOpacity,
+            });
+          }
+        }
 
         // Dense brown & green weed bed covering the east/right half of the pool (lx = -3.8..12.0)
         {
@@ -2893,6 +2957,17 @@ export function buildBuildings(
     },
     updateWaterwheel: (dt: number) => {
       wheelSpin.rotation.z -= dt * 0.55;
+      for (const item of archFlowItems) {
+        item.phase = (item.phase + dt * item.speed) % 1;
+        const u = item.phase;
+        const spread = 1 + u * 1.15;
+        const x = -6.3 + item.lane * spread;
+        const z = 5.15 + u * 5.2;
+        item.mesh.position.set(x, item.baseY, z);
+        item.mesh.rotation.set(-Math.PI / 2, 0, -item.lane * 0.38 * u);
+        item.mesh.scale.set(0.8 + u * 0.85, 0.75 + u * 0.65, 1);
+        item.mat.opacity = Math.sin(u * Math.PI) * item.maxOpacity;
+      }
     },
   };
 }

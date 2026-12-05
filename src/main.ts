@@ -69,8 +69,8 @@ const PRESETS: CameraPreset[] = [
   {
     id: 'tour',
     label: 'Tour',
-    position: [-79.7, 13.0, -81.4],
-    target: [-56.2, 5.5, -71.4],
+    position: [-78.0, 22.0, -4.0],
+    target: [-39.6, 4.5, -11.1],
   },
 ];
 
@@ -474,11 +474,11 @@ async function init() {
       title: 'South Entrance',
       subtitle: 'A46 Southern Access · Dunkirk Mills',
       description:
-        'Southern driveway entrance off the A46, crossing the stream bridge toward the Mill Pond and Coopers Mill.',
-      x: -38.0,
-      y: 6.0,
-      z: -40.0,
-      camOffset: [-44, 18, 22],
+        'Southern driveway entrance off the A46, leading past the Mill Pond toward Coopers and Middlemoor Mills.',
+      x: -39.6,
+      y: 4.5,
+      z: -11.1,
+      camOffset: [-38, 17, 7],
     },
     {
       id: 'north-entrance',
@@ -486,21 +486,21 @@ async function init() {
       subtitle: 'A46 Northern Access · Dunkirk Mills',
       description:
         'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park.',
-      x: -114.0,
-      y: 6.0,
-      z: -172.0,
-      camOffset: [-38, 18, 20],
+      x: -101.6,
+      y: 4.5,
+      z: -119.2,
+      camOffset: [-36, 17, 10],
     },
     {
       id: 'path-to-nailsworth',
       title: 'Path to Nailsworth',
-      subtitle: 'Tunnel Entrance · Walkers Courtyard',
+      subtitle: 'Tunnel Entrance & Footpath · Walkers Courtyard',
       description:
-        'Historic stone tunnel portal at the top of the gravel track beside the Engine House, leading toward Nailsworth.',
+        'Historic stone tunnel portal and footpath at the top of the gravel track beside the Engine House, leading toward Nailsworth.',
       x: -27.0,
       y: 5.2,
       z: -152.7,
-      camOffset: [-19, 7, 15],
+      camOffset: [-28, 14, 24],
     },
   ];
 
@@ -513,47 +513,47 @@ async function init() {
   const TOUR_STOPS: TourStop[] = [
     {
       poiId: 'south-entrance',
-      pos: new THREE.Vector3(-79.7, 13.0, -81.4),
-      target: new THREE.Vector3(-56.2, 5.5, -71.4),
+      pos: new THREE.Vector3(-78.0, 22.0, -4.0),
+      target: new THREE.Vector3(-39.6, 4.5, -11.1),
     },
     {
       poiId: 'north-entrance',
-      pos: new THREE.Vector3(-116.3, 13.0, -166.2),
-      target: new THREE.Vector3(-97.1, 5.1, -153.8),
+      pos: new THREE.Vector3(-138.0, 22.0, -109.0),
+      target: new THREE.Vector3(-101.6, 4.5, -119.2),
     },
     {
       poiId: 'visitor-car-park',
-      pos: new THREE.Vector3(-88.0, 16.0, -158.0),
-      target: new THREE.Vector3(-76.0, 4.5, -182.0),
+      pos: new THREE.Vector3(-106.0, 24.0, -148.0),
+      target: new THREE.Vector3(-76.0, 5.0, -182.0),
     },
     {
       poiId: 'path-to-nailsworth',
-      pos: new THREE.Vector3(-34.9, 10.0, -139.6),
+      pos: new THREE.Vector3(-56.0, 19.0, -132.0),
       target: new THREE.Vector3(-27.0, 5.6, -152.7),
     },
     {
       poiId: 'walkers',
       labelOverride: 'Walkers Mill',
-      pos: new THREE.Vector3(-37.7, 10.5, -143.7),
-      target: new THREE.Vector3(-27.1, 5.4, -140.8),
+      pos: new THREE.Vector3(-56.0, 22.0, -144.0),
+      target: new THREE.Vector3(-25.0, 8.0, -139.5),
     },
     {
       poiId: 'playnes',
       labelOverride: 'Playnes Mill',
-      pos: new THREE.Vector3(-44.4, 10.5, -110.7),
-      target: new THREE.Vector3(-27.8, 5.2, -109.9),
+      pos: new THREE.Vector3(-64.0, 22.0, -106.0),
+      target: new THREE.Vector3(-26.5, 8.0, -109.5),
     },
     {
       poiId: 'middlemoor',
       labelOverride: 'Middlemoor Mill',
-      pos: new THREE.Vector3(-31.9, 10.5, -83.3),
-      target: new THREE.Vector3(-15.0, 5.0, -82.4),
+      pos: new THREE.Vector3(-52.0, 22.0, -78.0),
+      target: new THREE.Vector3(-13.5, 8.0, -82.0),
     },
     {
       poiId: 'coopers',
       labelOverride: 'Coopers Mill',
-      pos: new THREE.Vector3(-19.7, 10.5, -62.6),
-      target: new THREE.Vector3(-1.5, 5.4, -60.7),
+      pos: new THREE.Vector3(-38.0, 22.0, -54.0),
+      target: new THREE.Vector3(0.0, 8.0, -60.0),
     },
   ];
   const tourMode = {

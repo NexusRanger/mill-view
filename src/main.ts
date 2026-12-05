@@ -69,8 +69,8 @@ const PRESETS: CameraPreset[] = [
   {
     id: 'tour',
     label: 'Tour',
-    position: [-82, 24, -18],
-    target: [-38, 6, -40],
+    position: [-79.7, 13.0, -81.4],
+    target: [-56.2, 5.5, -71.4],
   },
 ];
 
@@ -513,47 +513,47 @@ async function init() {
   const TOUR_STOPS: TourStop[] = [
     {
       poiId: 'south-entrance',
-      pos: new THREE.Vector3(-82, 24, -18),
-      target: new THREE.Vector3(-38, 6, -40),
+      pos: new THREE.Vector3(-79.7, 13.0, -81.4),
+      target: new THREE.Vector3(-56.2, 5.5, -71.4),
     },
     {
       poiId: 'north-entrance',
-      pos: new THREE.Vector3(-152, 24, -152),
-      target: new THREE.Vector3(-114, 6, -172),
+      pos: new THREE.Vector3(-116.3, 13.0, -166.2),
+      target: new THREE.Vector3(-97.1, 5.1, -153.8),
     },
     {
       poiId: 'visitor-car-park',
-      pos: new THREE.Vector3(-92, 22, -148),
-      target: new THREE.Vector3(-76, 5, -182),
+      pos: new THREE.Vector3(-88.0, 16.0, -158.0),
+      target: new THREE.Vector3(-76.0, 4.5, -182.0),
     },
     {
       poiId: 'path-to-nailsworth',
-      pos: new THREE.Vector3(-46, 12, -138),
-      target: new THREE.Vector3(-27, 5.2, -152.7),
+      pos: new THREE.Vector3(-34.9, 10.0, -139.6),
+      target: new THREE.Vector3(-27.0, 5.6, -152.7),
     },
     {
       poiId: 'walkers',
       labelOverride: 'Walkers Mill',
-      pos: new THREE.Vector3(-52, 26, -128),
-      target: new THREE.Vector3(-17.5, 14, -136.3),
+      pos: new THREE.Vector3(-37.7, 10.5, -143.7),
+      target: new THREE.Vector3(-27.1, 5.4, -140.8),
     },
     {
       poiId: 'playnes',
       labelOverride: 'Playnes Mill',
-      pos: new THREE.Vector3(-68, 26, -86),
-      target: new THREE.Vector3(-24.2, 13, -109),
+      pos: new THREE.Vector3(-44.4, 10.5, -110.7),
+      target: new THREE.Vector3(-27.8, 5.2, -109.9),
     },
     {
       poiId: 'middlemoor',
       labelOverride: 'Middlemoor Mill',
-      pos: new THREE.Vector3(-54, 26, -56),
-      target: new THREE.Vector3(-8.6, 13, -81.1),
+      pos: new THREE.Vector3(-31.9, 10.5, -83.3),
+      target: new THREE.Vector3(-15.0, 5.0, -82.4),
     },
     {
       poiId: 'coopers',
       labelOverride: 'Coopers Mill',
-      pos: new THREE.Vector3(-36, 25, -24),
-      target: new THREE.Vector3(6, 13, -57.1),
+      pos: new THREE.Vector3(-19.7, 10.5, -62.6),
+      target: new THREE.Vector3(-1.5, 5.4, -60.7),
     },
   ];
   const tourMode = {
@@ -709,6 +709,7 @@ async function init() {
       tourMode.t = 0;
       tourMode.shownPoiIdx = -1;
       uiRef?.setTourPoi(null);
+      uiRef?.setPanelCollapsed(true);
       flyTo(preset.position, preset.target, 1.25);
       return;
     }

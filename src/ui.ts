@@ -36,6 +36,7 @@ export interface UIController {
   updatePoiPositions: (camera: THREE.Camera) => void;
   setActivePreset: (presetId: string) => void;
   setTourPoi: (poi: PoiData | null) => void;
+  setPanelCollapsed: (collapsed: boolean) => void;
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
   setChristmasActive: (active: boolean) => void;
   setChristmasAvailable: (available: boolean) => void;
@@ -991,6 +992,10 @@ export function createUI(
         selectedPoiId = null;
         poiElements.forEach(({ el }) => el.classList.remove('selected'));
       }
+    },
+    setPanelCollapsed: (collapsed: boolean) => {
+      panel.classList.toggle('collapsed', collapsed);
+      toggleBtn.textContent = collapsed ? '▸' : '▾';
     },
     syncState: syncVisualControls,
     setChristmasActive: (active: boolean) => {

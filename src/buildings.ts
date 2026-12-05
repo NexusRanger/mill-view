@@ -2207,13 +2207,14 @@ export function buildBuildings(
 
       // Red-brick Engine House beside the tall red-brick chimney & porch (asymmetric single-gable frontage)
       {
-        const [ex, ez] = uvToXZ(-55.8, 17.0);
-        const engBaseY = sampleY(ex, ez);
+        const [ex, ez] = uvToXZ(-55.8, 16.5);
+        const engBaseY = sampleY(...uvToXZ(-55.8, 12.0));
         const eng = new THREE.Group();
         eng.position.set(ex, engBaseY, ez);
-        eng.rotation.y = -angCross;
+        // -angLong aligns local +X -> +u (toward chimney), -X -> -u (toward tunnel), +Z -> -v (facing courtyard)
+        eng.rotation.y = -angLong;
 
-        const eD = 9.0; // depth along v (+Z into hillside, -Z facing courtyard)
+        const eD = 9.0; // depth along v (-Z into hillside, +Z facing courtyard)
         const ePlinth = 3.5;
         // Asymmetric profile in local (x, y): low left eave (-4.8, 2.0) -> peak (0.6, 6.9) -> shoulder (2.6, 4.9) -> link to chimney (4.4, 4.9)
         const engShape = new THREE.Shape();
@@ -2253,38 +2254,38 @@ export function buildBuildings(
         engRidge.position.set(0.6, 6.96, 0);
         eng.add(engRidge);
 
-        // Tall multi-pane white industrial window centered under the gable peak
-        const frontZ = -eD * 0.5;
+        // Tall multi-pane white industrial window centered under the gable peak (facing +Z courtyard)
+        const frontZ = eD * 0.5;
         const tallWinFrame = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.45, 0.14), dormerFrameMat);
-        tallWinFrame.position.set(0.55, 3.85, frontZ - 0.02);
+        tallWinFrame.position.set(0.55, 3.85, frontZ + 0.02);
         eng.add(tallWinFrame);
         const tallWinGlass = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.20, 0.16), skylightMat);
-        tallWinGlass.position.set(0.55, 3.85, frontZ - 0.03);
+        tallWinGlass.position.set(0.55, 3.85, frontZ + 0.03);
         eng.add(tallWinGlass);
         for (const bx of [-0.40, 0.0, 0.40]) {
           const barV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.20, 0.18), dormerFrameMat);
-          barV.position.set(0.55 + bx, 3.85, frontZ - 0.03);
+          barV.position.set(0.55 + bx, 3.85, frontZ + 0.03);
           eng.add(barV);
         }
         for (const by of [3.25, 3.85, 4.45]) {
           const barH = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 0.18), dormerFrameMat);
-          barH.position.set(0.55, by, frontZ - 0.03);
+          barH.position.set(0.55, by, frontZ + 0.03);
           eng.add(barH);
         }
 
         // Smaller lower-right white window beside the chimney porch & low-left window
         const rightWin = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.05, 0.14), dormerFrameMat);
-        rightWin.position.set(1.85, 1.40, frontZ - 0.02);
+        rightWin.position.set(1.85, 1.40, frontZ + 0.02);
         eng.add(rightWin);
         const rightGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.86, 0.16), skylightMat);
-        rightGlass.position.set(1.85, 1.40, frontZ - 0.03);
+        rightGlass.position.set(1.85, 1.40, frontZ + 0.03);
         eng.add(rightGlass);
 
         const leftWin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.68, 0.14), dormerFrameMat);
-        leftWin.position.set(-2.45, 1.45, frontZ - 0.02);
+        leftWin.position.set(-2.45, 1.45, frontZ + 0.02);
         eng.add(leftWin);
         const leftGlass = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.50, 0.16), skylightMat);
-        leftGlass.position.set(-2.45, 1.45, frontZ - 0.03);
+        leftGlass.position.set(-2.45, 1.45, frontZ + 0.03);
         eng.add(leftGlass);
 
         group.add(eng);
@@ -2294,23 +2295,23 @@ export function buildBuildings(
         const pierY = sampleY(pierX, pierZ);
         const pier = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.2, 0.85), redBrickMat);
         pier.position.set(pierX, pierY + 0.35, pierZ);
-        pier.rotation.y = -angCross;
+        pier.rotation.y = -angLong;
         pier.castShadow = true;
         pier.receiveShadow = true;
         group.add(pier);
         const pierCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.12, 0.95), stoneMat);
         pierCap.position.set(pierX, pierY + 1.50, pierZ);
-        pierCap.rotation.y = -angCross;
+        pierCap.rotation.y = -angLong;
         group.add(pierCap);
       }
 
       // Little stone tunnel entrance right beside the left edge of the Engine House
       {
-        const [tx, tz] = uvToXZ(-62.0, 16.5);
+        const [tx, tz] = uvToXZ(-62.2, 13.0);
         const tunY = sampleY(tx, tz);
         const tunnel = new THREE.Group();
         tunnel.position.set(tx, tunY, tz);
-        tunnel.rotation.y = -angCross;
+        tunnel.rotation.y = -angLong;
 
         const portalWall = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 1.8), stoneMat);
         portalWall.position.y = 0.6;
@@ -2324,27 +2325,24 @@ export function buildBuildings(
 
         const tunHoleMat = new THREE.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.96 });
         const tunArch = new THREE.Mesh(new THREE.CircleGeometry(0.85, 16, 0, Math.PI), tunHoleMat);
-        tunArch.position.set(0, 1.15, -0.91);
-        tunArch.rotation.y = Math.PI;
+        tunArch.position.set(0, 1.15, 0.91);
         tunnel.add(tunArch);
 
         const tunRect = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), tunHoleMat);
-        tunRect.position.set(0, 0.48, -0.91);
-        tunRect.rotation.y = Math.PI;
+        tunRect.position.set(0, 0.48, 0.91);
         tunnel.add(tunRect);
 
         const tunRing = new THREE.Mesh(
           new THREE.TorusGeometry(0.86, 0.14, 8, 16, Math.PI),
           stoneMat
         );
-        tunRing.position.set(0, 1.15, -0.91);
-        tunRing.rotation.y = Math.PI;
+        tunRing.position.set(0, 1.15, 0.91);
         tunnel.add(tunRing);
 
         const trackMat = new THREE.MeshStandardMaterial({ color: 0x8a7d68, roughness: 0.96 });
         const track = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 7.2), trackMat);
         track.rotation.x = -Math.PI / 2;
-        track.position.set(0, 0.04, -4.5);
+        track.position.set(0, 0.04, 4.5);
         track.receiveShadow = true;
         tunnel.add(track);
 

@@ -134,12 +134,15 @@ async function init() {
   });
   renderer.setPixelRatio(targetPixelRatio(castPerfMode, fastQualityMode));
   renderer.setSize(window.innerWidth, window.innerHeight, false);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isCastTv;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
+  renderer.domElement.addEventListener('webglcontextlost', (ev) => {
+    ev.preventDefault();
+  });
   appRoot.appendChild(renderer.domElement);
 
   const uiRoot = document.createElement('div');
@@ -230,7 +233,7 @@ async function init() {
     fetch('./data/metadata.json').then((r) => r.json() as Promise<Metadata>),
     fetch('./data/site.json').then((r) => r.json() as Promise<SiteData>),
     fetch('./data/dtm.bin').then((r) => r.arrayBuffer()),
-    texLoader.loadAsync('./data/aerial.jpg'),
+    texLoader.loadAsync(isCastTv ? './data/aerial-cast.jpg' : './data/aerial.jpg'),
   ]);
 
   const dtmData = new Float32Array(dtmBuf);
@@ -240,7 +243,7 @@ async function init() {
     metadata,
     dtmData,
     aerialTex,
-    renderer.capabilities.getMaxAnisotropy()
+    isCastTv ? 1 : renderer.capabilities.getMaxAnisotropy()
   );
   scene.add(terrain.group);
 

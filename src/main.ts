@@ -518,7 +518,7 @@ async function init() {
     },
     {
       poiId: 'north-entrance',
-      pos: new THREE.Vector3(-138.0, 22.0, -109.0),
+      pos: new THREE.Vector3(-117.5, 14.5, -116.5),
       target: new THREE.Vector3(-101.6, 4.5, -119.2),
     },
     {

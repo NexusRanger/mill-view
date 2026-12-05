@@ -340,13 +340,12 @@ export function createUI(
             <span class="live-dot"></span>
             <span>Now (Live)</span>
           </button>
-          <button type="button" class="cast-btn" id="cast-btn" title="Cast to TV">
-            <span class="cast-glow-dot"></span>
-            <svg class="cast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6" />
-              <line x1="2" y1="20" x2="2.01" y2="20" />
+          <button type="button" class="refresh-btn" id="refresh-btn" title="Up to date · Click to refresh">
+            <span class="update-dot" id="update-dot"></span>
+            <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
-            <span id="cast-label">Cast</span>
+            <span id="refresh-label">Refresh</span>
           </button>
           <button type="button" class="christmas-btn" id="christmas-btn">
             <span>✦</span>
@@ -431,8 +430,8 @@ export function createUI(
   });
 
   const nowBtn = panel.querySelector('#now-btn') as HTMLButtonElement;
-  const castBtn = panel.querySelector('#cast-btn') as HTMLButtonElement;
-  const castLabel = panel.querySelector('#cast-label') as HTMLElement;
+  const refreshBtn = panel.querySelector('#refresh-btn') as HTMLButtonElement;
+  const refreshLabel = panel.querySelector('#refresh-label') as HTMLElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
@@ -529,182 +528,44 @@ export function createUI(
     }
   });
 
-  // Google Cast (Custom Receiver ID 840C53EC) + Presentation API fallback
+  // Auto-check GitHub Pages for a newer build and flash Refresh button when an update is live
   {
-    const CAST_APP_ID = '840C53EC';
-    const CAST_NAMESPACE = 'urn:x-cast:com.millview.state';
+    const currentScriptSrc =
+      document.querySelector('script[type="module"][src*="assets/index-"]')?.getAttribute('src') || '';
 
-    interface CastSessionLike {
-      sendMessage: (ns: string, msg: unknown) => Promise<void>;
-      endSession: (stopCasting: boolean) => void;
-    }
-    interface CastContextLike {
-      setOptions: (opts: {
-        receiverApplicationId: string;
-        autoJoinPolicy?: string;
-        resumeSavedSession?: boolean;
-      }) => void;
-      addEventListener: (
-        type: string,
-        fn: (ev: { sessionState?: string; castState?: string }) => void
-      ) => void;
-      getCurrentSession: () => CastSessionLike | null;
-      getCastState?: () => string;
-      endCurrentSession?: (stopCasting: boolean) => void;
-      requestSession: () => Promise<void>;
-    }
-    interface CastWindow extends Window {
-      __gCastReady?: boolean;
-      cast?: {
-        framework?: {
-          CastContext: { getInstance: () => CastContextLike };
-          CastContextEventType: {
-            SESSION_STATE_CHANGED: string;
-            CAST_STATE_CHANGED?: string;
-          };
-          CastState?: {
-            NO_DEVICES_AVAILABLE: string;
-            NOT_CONNECTED: string;
-            CONNECTING: string;
-            CONNECTED: string;
-          };
-          SessionState: {
-            SESSION_STARTED: string;
-            SESSION_RESUMED: string;
-            SESSION_ENDED: string;
-          };
-        };
-      };
-      chrome?: {
-        cast?: {
-          AutoJoinPolicy: { ORIGIN_SCOPED: string; TAB_AND_ORIGIN_SCOPED?: string };
-        };
-      };
-    }
-    const cw = window as CastWindow;
-    let castContext: CastContextLike | null = null;
-    let castConnecting = false;
-    let presConn: { send: (msg: string) => void; close: () => void; onclose: (() => void) | null } | null = null;
-
-    const setCastUiActive = (active: boolean, send?: (msg: string) => void) => {
-      castConnecting = false;
-      castBtn.classList.toggle('active', active);
-      castLabel.textContent = active ? 'Casting' : 'Cast';
-      actions.onCastActiveChange?.(active, send);
+    const setUpdateAvailable = (available: boolean) => {
+      refreshBtn.classList.toggle('update-available', available);
+      refreshBtn.title = available
+        ? 'Update available · Click to reload latest 3D view'
+        : 'Up to date · Click to refresh';
+      refreshLabel.textContent = available ? 'Update' : 'Refresh';
     };
 
-    const initCastSender = () => {
-      const fw = cw.cast?.framework;
-      if (!fw?.CastContext || castContext) return;
-      const ctx = fw.CastContext.getInstance();
-      ctx.setOptions({
-        receiverApplicationId: CAST_APP_ID,
-        autoJoinPolicy:
-          cw.chrome?.cast?.AutoJoinPolicy.TAB_AND_ORIGIN_SCOPED ??
-          cw.chrome?.cast?.AutoJoinPolicy.ORIGIN_SCOPED,
-        resumeSavedSession: false,
-      });
-      ctx.addEventListener(fw.CastContextEventType.SESSION_STATE_CHANGED, (ev) => {
-        const s = ev.sessionState;
-        if (s === fw.SessionState.SESSION_STARTED || s === fw.SessionState.SESSION_RESUMED) {
-          const session = ctx.getCurrentSession();
-          setCastUiActive(true, (raw) => {
-            if (!session) return;
-            try {
-              session.sendMessage(CAST_NAMESPACE, JSON.parse(raw)).catch(() => undefined);
-            } catch {
-              session.sendMessage(CAST_NAMESPACE, raw).catch(() => undefined);
-            }
-          });
-        } else if (s === fw.SessionState.SESSION_ENDED) {
-          setCastUiActive(false);
+    const checkForUpdates = async () => {
+      if (!currentScriptSrc) return;
+      try {
+        const res = await fetch(`./index.html?_=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const html = await res.text();
+        const match = html.match(/src=["']([^"']*assets\/index-[^"']+\.js)["']/);
+        if (match && match[1] && match[1] !== currentScriptSrc) {
+          setUpdateAvailable(true);
         }
-      });
-      if (fw.CastContextEventType.CAST_STATE_CHANGED && fw.CastState) {
-        const cs = fw.CastState;
-        ctx.addEventListener(fw.CastContextEventType.CAST_STATE_CHANGED, (ev) => {
-          if (ev.castState === cs.CONNECTING) {
-            castConnecting = true;
-            castLabel.textContent = 'Connecting…';
-          } else if (ev.castState === cs.NOT_CONNECTED || ev.castState === cs.NO_DEVICES_AVAILABLE) {
-            if (castConnecting || castBtn.classList.contains('active')) {
-              setCastUiActive(false);
-            }
-          }
-        });
+      } catch {
+        // Ignore offline/network errors
       }
-      castContext = ctx;
     };
 
-    if (cw.cast?.framework?.CastContext || cw.__gCastReady) {
-      initCastSender();
-    }
-    window.addEventListener('gcast-ready', () => initCastSender());
+    window.setTimeout(() => void checkForUpdates(), 4000);
+    window.setInterval(() => void checkForUpdates(), 120_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void checkForUpdates();
+    });
 
-    castBtn.addEventListener('click', async () => {
-      if (!castContext && cw.cast?.framework?.CastContext) initCastSender();
-      if (castContext) {
-        const activeSession = castContext.getCurrentSession();
-        if (activeSession || castConnecting) {
-          try {
-            activeSession?.endSession(true);
-            castContext.endCurrentSession?.(true);
-          } catch {
-            // ignore
-          }
-          setCastUiActive(false);
-          return;
-        }
-        castConnecting = true;
-        castLabel.textContent = 'Connecting…';
-        try {
-          await Promise.race([
-            castContext.requestSession(),
-            new Promise<never>((_, reject) =>
-              window.setTimeout(() => reject({ code: 'timeout' }), 20000)
-            ),
-          ]);
-        } catch (err) {
-          const code = typeof err === 'string' ? err : (err as { code?: string })?.code;
-          setCastUiActive(false);
-          if (code && code !== 'cancel') {
-            liveStatus.textContent =
-              code === 'timeout' ? 'Cast timed out — try again' : `Cast unavailable (${code})`;
-          }
-        }
-        return;
-      }
-
-      if (presConn) {
-        presConn.close();
-        presConn = null;
-        setCastUiActive(false);
-        return;
-      }
-
-      const PresReq = (
-        window as unknown as {
-          PresentationRequest?: new (url: string) => {
-            start: () => Promise<{ send: (msg: string) => void; close: () => void; onclose: (() => void) | null }>;
-          };
-        }
-      ).PresentationRequest;
-      if (PresReq && actions.getCastUrl) {
-        try {
-          const req = new PresReq(actions.getCastUrl());
-          const conn = await req.start();
-          presConn = conn;
-          conn.onclose = () => {
-            presConn = null;
-            setCastUiActive(false);
-          };
-          setCastUiActive(true, (msg) => conn.send(msg));
-        } catch {
-          // User dismissed picker or no presentation display available
-        }
-      } else {
-        liveStatus.textContent = 'Open in Chrome to cast to TV';
-      }
+    refreshBtn.addEventListener('click', () => {
+      const u = new URL(window.location.href);
+      u.searchParams.set('_r', String(Date.now()));
+      window.location.replace(u.toString());
     });
   }
 

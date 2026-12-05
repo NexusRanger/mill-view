@@ -342,7 +342,8 @@ body.now-live-active #now-btn .live-dot {
   display: none;
 }
 
-.cast-btn {
+.refresh-btn {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -352,51 +353,61 @@ body.now-live-active #now-btn .live-dot {
   min-width: 0;
   padding: 6px 10px;
   border-radius: 5px;
-  border: 1px solid rgba(130, 178, 228, 0.36);
-  background: rgba(96, 152, 214, 0.14);
-  color: #d8ecff;
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  background: rgba(16, 185, 129, 0.14);
+  color: #a7f3d0;
   font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
 }
 
-.cast-icon {
-  width: 15px;
-  height: 15px;
-  color: #4aa3ff;
+.refresh-icon {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
+  transition: transform 0.35s ease;
 }
 
-.cast-btn:hover {
-  background: rgba(96, 152, 214, 0.28);
-  border-color: rgba(140, 194, 248, 0.78);
-  color: #ffffff;
+.refresh-btn:hover {
+  background: rgba(16, 185, 129, 0.26);
+  border-color: rgba(52, 211, 153, 0.7);
+  color: #ecfdf5;
 }
 
-.cast-glow-dot {
+.refresh-btn:hover .refresh-icon {
+  transform: rotate(180deg);
+}
+
+.update-dot {
   display: none;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #7be3ff;
-  box-shadow: 0 0 8px rgba(123, 227, 255, 0.95);
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.95);
 }
 
-.cast-btn.active {
-  background: rgba(56, 168, 255, 0.34);
-  border-color: #7cd4ff;
-  color: #ffffff;
-  animation: castGlowPulse 1.8s infinite ease-in-out;
+.refresh-btn.update-available {
+  background: rgba(14, 165, 233, 0.28);
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #e0f2fe;
+  animation: updateFlashPulse 1.4s infinite ease-in-out;
 }
 
-.cast-btn.active .cast-glow-dot {
+.refresh-btn.update-available .update-dot {
   display: inline-block;
 }
 
-@keyframes castGlowPulse {
-  0%, 100% { box-shadow: 0 0 10px rgba(76, 194, 255, 0.65); }
-  50% { box-shadow: 0 0 22px rgba(96, 212, 255, 0.95); }
+@keyframes updateFlashPulse {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.95);
+    opacity: 0.72;
+  }
 }
 
 @keyframes livePulse {
@@ -984,7 +995,7 @@ body.christmas-mode .christmas-garland {
 .fullscreen-btn:focus,
 .panel-toggle-btn:focus,
 .now-btn:focus,
-.cast-btn:focus,
+.refresh-btn:focus,
 .christmas-btn:focus,
 .weather-dash-btn:focus,
 .chip-btn:focus,

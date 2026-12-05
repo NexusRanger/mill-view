@@ -474,7 +474,7 @@ async function init() {
       title: 'South Entrance',
       subtitle: 'A46 Southern Access · Dunkirk Mills',
       description:
-        'Southern driveway entrance off the A46, leading past the Mill Pond toward Coopers and Middlemoor Mills.',
+        'Southern driveway entrance off the A46, leading past the Mill Pond toward Coopers and Middlemoor Mills. Turn left for Nailsworth and Bath.',
       x: -39.6,
       y: 4.5,
       z: -11.1,
@@ -485,7 +485,7 @@ async function init() {
       title: 'North Entrance',
       subtitle: 'A46 Northern Access · Dunkirk Mills',
       description:
-        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park.',
+        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park. Turn right for Stroud and M5.',
       x: -101.6,
       y: 4.5,
       z: -119.2,
@@ -496,7 +496,7 @@ async function init() {
       title: 'Path to Nailsworth',
       subtitle: 'Tunnel Entrance & Footpath · Walkers Courtyard',
       description:
-        'Historic stone tunnel portal and footpath at the top of the gravel track beside the Engine House, leading toward Nailsworth.',
+        'Historic stone tunnel portal and footpath at the top of the gravel track beside the Engine House, leading toward Nailsworth. Access from footpath to Mill Museum.',
       x: -27.0,
       y: 5.2,
       z: -152.7,
@@ -546,14 +546,14 @@ async function init() {
     {
       poiId: 'middlemoor',
       labelOverride: 'Middlemoor Mill',
-      pos: new THREE.Vector3(-52.0, 22.0, -78.0),
-      target: new THREE.Vector3(-13.5, 8.0, -82.0),
+      pos: new THREE.Vector3(-39.0, 15.0, -80.5),
+      target: new THREE.Vector3(-14.5, 6.2, -82.2),
     },
     {
       poiId: 'coopers',
       labelOverride: 'Coopers Mill',
-      pos: new THREE.Vector3(-38.0, 22.0, -54.0),
-      target: new THREE.Vector3(0.0, 8.0, -60.0),
+      pos: new THREE.Vector3(-25.5, 15.0, -57.5),
+      target: new THREE.Vector3(-1.0, 6.2, -60.5),
     },
   ];
   const tourMode = {

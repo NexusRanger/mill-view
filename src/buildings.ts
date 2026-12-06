@@ -2194,7 +2194,58 @@ export function buildBuildings(
       const [c2x, c2z] = uvToXZ(-3.92, -9.51);
       const wCourtyard = makeWing(-3.92, -9.51, 9.4, 6.1, angCross, sampleY(c2x, c2z), 8.1, 10.3, 3);
       dunkirkMainWings.push(wCourtyard);
-      addWing(bldg, wCourtyard, false, { skipDormers: true, skipChimneys: true });
+      const wgCourtyard = addWing(bldg, wCourtyard, false, { skipDormers: true, skipChimneys: true });
+      {
+        // South elevation (+Z, facing Middlemoor pool & bench): clean stone wall + 6 exact windows + downpipe
+        const southZ = 6.1 * 0.5;
+        const southWallCover = new THREE.Mesh(new THREE.BoxGeometry(9.38, 8.08, 0.06), stoneMat);
+        southWallCover.position.set(0, 4.04, southZ + 0.01);
+        southWallCover.receiveShadow = true;
+        wgCourtyard.add(southWallCover);
+
+        const addCourtyardWindow = (
+          wx: number,
+          wy: number,
+          ww: number,
+          wh: number,
+          glassMat: THREE.MeshStandardMaterial
+        ) => {
+          const wg = new THREE.Group();
+          wg.position.set(wx, wy, southZ + 0.04);
+
+          const lintel = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.24, 0.14, 0.12), stoneMat);
+          lintel.position.set(0, wh * 0.5 + 0.07, 0.02);
+          wg.add(lintel);
+
+          const frame = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, 0.08), dormerFrameMat);
+          wg.add(frame);
+
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(ww - 0.14, wh - 0.14, 0.10), glassMat);
+          glass.position.z = 0.01;
+          wg.add(glass);
+
+          const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.05, wh - 0.10, 0.12), dormerFrameMat);
+          mullion.position.z = 0.01;
+          wg.add(mullion);
+
+          wgCourtyard.add(wg);
+        };
+
+        // Top & middle storeys (2 columns) + ground floor (left & center-right)
+        addCourtyardWindow(-2.15, 6.35, 1.18, 1.55, tallWinTiers[1].mat);
+        addCourtyardWindow(3.15, 6.35, 1.18, 1.55, tallWinTiers[2].mat);
+        addCourtyardWindow(-2.15, 4.35, 1.12, 0.85, tallWinTiers[3].mat);
+        addCourtyardWindow(3.15, 4.35, 1.12, 0.85, tallWinTiers[0].mat);
+        addCourtyardWindow(-3.35, 1.40, 1.18, 1.65, tallWinTiers[2].mat);
+        addCourtyardWindow(1.05, 1.30, 1.18, 1.45, tallWinTiers[1].mat);
+
+        const cDownpipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.055, 0.055, 8.1, 8),
+          ironMat
+        );
+        cDownpipe.position.set(2.25, 4.05, southZ + 0.08);
+        wgCourtyard.add(cDownpipe);
+      }
 
       // 3: NW Cotswold Stone Cross-Gable Wing (Playnes Mill 4 storeys)
       const wNwStone = makeWing(-41.35, -1.35, 15.6, 10.35, angCross, mainBaseY, 13.9, 17.5, 4);

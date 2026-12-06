@@ -2698,7 +2698,7 @@ export function buildBuildings(
         }
       }
 
-      // 3D front multi-pane windows with stone sills & drip-mould lintels
+      // 3D multi-pane windows with stone sills & drip-mould lintels (South & North elevations)
       const addGablesWindow = (
         x: number,
         y: number,
@@ -2706,10 +2706,13 @@ export function buildBuildings(
         h: number,
         cols: number,
         rows: number,
-        glassMat: THREE.MeshStandardMaterial = tallWinGlassMat
+        glassMat: THREE.MeshStandardMaterial = tallWinGlassMat,
+        zPos = frontZ,
+        rotY = 0
       ) => {
         const wg = new THREE.Group();
-        wg.position.set(x, y, frontZ);
+        wg.position.set(x, y, zPos);
+        wg.rotation.y = rotY;
 
         const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.13, 0.18), stoneMat);
         sill.position.set(0, -h * 0.5 - 0.065, 0.04);
@@ -2743,13 +2746,32 @@ export function buildBuildings(
         gablesGroup.add(wg);
       };
 
-      // Two ground-floor windows, two upper-storey windows, and two smaller gable attic windows
+      // South elevation: 2 ground, 2 upper, 2 gable attic windows
       addGablesWindow(-3.35, 1.65, 1.85, 1.65, 3, 3, tallWinTiers[2].mat);
       addGablesWindow(3.35, 1.65, 1.85, 1.65, 3, 3, tallWinTiers[1].mat);
       addGablesWindow(-3.35, 4.65, 1.85, 1.55, 3, 3, tallWinTiers[3].mat);
       addGablesWindow(3.35, 4.65, 1.85, 1.55, 3, 3, tallWinTiers[0].mat);
       addGablesWindow(-L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2, tallWinTiers[3].mat);
       addGablesWindow(L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2, tallWinTiers[2].mat);
+
+      // North elevation: 2 ground, 2 upper, 2 gable attic 2-light mullioned windows + central door
+      addGablesWindow(-L * 0.25, 1.65, 1.75, 1.45, 2, 2, tallWinTiers[1].mat, zNorth, Math.PI);
+      addGablesWindow(L * 0.25, 1.65, 1.75, 1.45, 2, 2, tallWinTiers[3].mat, zNorth, Math.PI);
+      addGablesWindow(-L * 0.25, 4.65, 1.75, 1.45, 2, 2, tallWinTiers[0].mat, zNorth, Math.PI);
+      addGablesWindow(L * 0.25, 4.65, 1.75, 1.45, 2, 2, tallWinTiers[2].mat, zNorth, Math.PI);
+      addGablesWindow(-L * 0.25, eaveH + 1.15, 1.25, 1.05, 2, 2, tallWinTiers[1].mat, zNorth, Math.PI);
+      addGablesWindow(L * 0.25, eaveH + 1.15, 1.25, 1.05, 2, 2, tallWinTiers[0].mat, zNorth, Math.PI);
+
+      const northDoorLintel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.14, 0.16), stoneMat);
+      northDoorLintel.position.set(0, 2.28, zNorth - 0.03);
+      gablesGroup.add(northDoorLintel);
+      const northDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.20, 2.20, 0.10), stoneMat);
+      northDoorFrame.position.set(0, 1.10, zNorth - 0.03);
+      gablesGroup.add(northDoorFrame);
+      const northDoorMat = new THREE.MeshStandardMaterial({ color: 0x8ea08d, roughness: 0.72 });
+      const northDoorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.08, 0.08), northDoorMat);
+      northDoorPanel.position.set(0, 1.06, zNorth - 0.05);
+      gablesGroup.add(northDoorPanel);
 
       // Front entrance door behind the porch
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.32, 0.10), dormerFrameMat);

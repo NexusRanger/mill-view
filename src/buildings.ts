@@ -1624,10 +1624,10 @@ export function buildBuildings(
           const terraceShape = new THREE.Shape();
           terraceShape.moveTo(1.65, -0.15);
           terraceShape.lineTo(2.85, -0.15);
-          terraceShape.lineTo(2.85, -5.81);
+          terraceShape.lineTo(2.85, -3.55);
           terraceShape.lineTo(0.95, -basinDepth);
           terraceShape.lineTo(-2.85, -basinDepth);
-          terraceShape.lineTo(-2.85, -7.42);
+          terraceShape.lineTo(-2.85, -5.20);
           for (let i = midPoolPts.length - 1; i >= 0; i--) {
             terraceShape.lineTo(midPoolPts[i].x, -midPoolPts[i].y);
           }
@@ -1640,7 +1640,7 @@ export function buildBuildings(
 
           // Helper to test whether (px, pz) lies inside the curved pool contour
           const inPoolContour = (px: number, pz: number) => {
-            if (px < -2.7 || pz < 0.25 || pz > 7.35) return false;
+            if (px < -2.7 || pz < 0.25 || pz > 5.15) return false;
             let bestMaxX = -99;
             for (let i = 0; i < midPoolPts.length - 1; i++) {
               const a = midPoolPts[i];

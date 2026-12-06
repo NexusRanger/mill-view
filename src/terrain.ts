@@ -52,21 +52,21 @@ export function buildTerrain(
         const u = dx * cu + dz * su;
         const v = dx * cv + dz * sv;
 
-        // Middlemoor west gravel forecourt level (~3.16 m) & sunken corner water pit (~1.60 m)
+        // Middlemoor west gravel forecourt level (~3.16 m) & sunken corner water pit (~1.60 m, strictly inside railing)
         if (u >= -1.5 && u <= 15.5 && v >= -16.0 && v <= -5.8) {
           const curY = carvedDtm[idx];
-          if (u >= 4.7) {
+          if (u >= 4.7 || v < -11.9) {
             const wCourt =
-              ss(4.7, 5.2, u) *
+              ss(-1.5, -0.8, u) *
               (1.0 - ss(12.5, 15.5, u)) *
               ss(-16.0, -13.2, v) *
               (1.0 - ss(-6.3, -5.8, v));
             carvedDtm[idx] = curY * (1 - wCourt) + 3.16 * wCourt;
-          } else if (u >= -1.2 && u <= 4.9 && v >= -14.4 && v <= -6.2) {
+          } else if (u >= -0.9 && u <= 4.7 && v >= -11.9 && v <= -6.2) {
             const wPit =
-              ss(-1.2, -0.6, u) *
-              (1.0 - ss(4.5, 4.9, u)) *
-              ss(-14.4, -13.8, v) *
+              ss(-0.9, -0.4, u) *
+              (1.0 - ss(4.2, 4.7, u)) *
+              ss(-11.9, -11.2, v) *
               (1.0 - ss(-6.7, -6.2, v));
             carvedDtm[idx] = curY * (1 - wPit) + 1.60 * wPit;
           }

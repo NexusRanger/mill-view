@@ -1907,6 +1907,70 @@ export function buildBuildings(
             stepPad.position.set(0, 0.05, 0.32);
             stepPad.receiveShadow = true;
             doorGroup.add(stepPad);
+
+            // Black "COOPERS MILL / FLATS 1-10" wall sign to the left of the door
+            const signCanvas = document.createElement('canvas');
+            signCanvas.width = 256;
+            signCanvas.height = 112;
+            const sCtx = signCanvas.getContext('2d');
+            if (sCtx) {
+              sCtx.fillStyle = '#15181c';
+              sCtx.fillRect(0, 0, 256, 112);
+              sCtx.strokeStyle = '#60666e';
+              sCtx.lineWidth = 5;
+              sCtx.strokeRect(4, 4, 248, 104);
+              sCtx.fillStyle = '#f4f1ea';
+              sCtx.font = 'bold 24px Georgia, serif';
+              sCtx.textAlign = 'center';
+              sCtx.fillText('COOPERS MILL', 128, 48);
+              sCtx.font = 'bold 20px Georgia, serif';
+              sCtx.fillText('FLATS 1\u201310', 128, 82);
+            }
+            const signTex = new THREE.CanvasTexture(signCanvas);
+            signTex.colorSpace = THREE.SRGBColorSpace;
+            const signMesh = new THREE.Mesh(
+              new THREE.BoxGeometry(0.48, 0.21, 0.03),
+              [
+                ironMat,
+                ironMat,
+                ironMat,
+                ironMat,
+                new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 }),
+                ironMat,
+              ]
+            );
+            signMesh.position.set(-1.08, 1.50, 0.03);
+            doorGroup.add(signMesh);
+
+            // Tall bell push / intercom panel on the stone wall to the right of the door
+            const bellBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.05), ironMat);
+            bellBox.position.set(0.92, 1.48, 0.03);
+            doorGroup.add(bellBox);
+
+            const bellFaceMat = new THREE.MeshStandardMaterial({
+              color: 0xd9d1b8,
+              emissive: new THREE.Color(0xffe0a0),
+              emissiveIntensity: 0.22,
+              roughness: 0.4,
+            });
+            const bellFace = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.36, 0.02), bellFaceMat);
+            bellFace.position.set(0.92, 1.41, 0.055);
+            doorGroup.add(bellFace);
+
+            const bellSpeaker = new THREE.Mesh(
+              new THREE.BoxGeometry(0.14, 0.11, 0.02),
+              new THREE.MeshStandardMaterial({ color: 0x3a3e44, roughness: 0.6, metalness: 0.4 })
+            );
+            bellSpeaker.position.set(0.92, 1.67, 0.055);
+            doorGroup.add(bellSpeaker);
+
+            // Black cast-iron downpipe tucked into the right-hand corner
+            const downpipe = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.055, 0.055, 6.2, 8),
+              ironMat
+            );
+            downpipe.position.set(1.36, 3.1, 0.08);
+            doorGroup.add(downpipe);
           }
 
           wgCoopers.add(doorGroup);

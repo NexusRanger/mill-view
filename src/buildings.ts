@@ -2594,11 +2594,26 @@ export function buildBuildings(
       const wRear = bldg.wings[0];
       const wFront = bldg.wings[1];
 
-      // Rear range tied neatly into the twin-gabled front block's eaves & ridge
-      addWing(bldg, { ...wRear, eaveH: 6.4, ridgeH: 9.6, storeys: 2 }, true, {
-        skipChimneys: true,
-        facadeBaseY: 0,
-      });
+      // Lower East side wing extending 2.51m east of the main twin-gabled block on the North range
+      const eastExtLen = 2.51;
+      const eastExtOffset = wRear.length * 0.5 - eastExtLen * 0.5;
+      addWing(
+        bldg,
+        {
+          ...wRear,
+          cx: wRear.cx + eastExtOffset * Math.cos(wRear.angle),
+          cz: wRear.cz + eastExtOffset * Math.sin(wRear.angle),
+          length: eastExtLen,
+          eaveH: 3.6,
+          ridgeH: 5.4,
+          storeys: 1,
+        },
+        true,
+        {
+          skipChimneys: true,
+          facadeBaseY: 0,
+        }
+      );
 
       const gablesGroup = new THREE.Group();
       gablesGroup.position.set(wFront.cx, wFront.baseY, wFront.cz);
@@ -2610,94 +2625,76 @@ export function buildBuildings(
       const roofH = 3.2;
       const foundationDepth = 4.2;
       const frontZ = W * 0.5;
+      const zNorth = -10.54;
+      const totalDepth = frontZ - zNorth;
+      const zCenter = (frontZ + zNorth) * 0.5;
 
-      // Above-grade walls (clean stone front face for 3D fenestration; 2-storey cottage side walls)
+      // Above-grade walls spanning full North-South depth (clean stone front/rear faces; 2-storey side walls)
       const sideMat = getFacadeMat(2, 2, 'house');
       const wallBox = new THREE.Mesh(
-        new THREE.BoxGeometry(L, eaveH, W),
+        new THREE.BoxGeometry(L, eaveH, totalDepth),
         [sideMat, sideMat, stoneMat, stoneMat, stoneMat, stoneMat]
       );
-      wallBox.position.y = eaveH * 0.5;
+      wallBox.position.set(0, eaveH * 0.5, zCenter);
       wallBox.castShadow = true;
       wallBox.receiveShadow = true;
       gablesGroup.add(wallBox);
 
       // Below-grade stone plinth
       const plinthBox = new THREE.Mesh(
-        new THREE.BoxGeometry(L, foundationDepth, W),
+        new THREE.BoxGeometry(L, foundationDepth, totalDepth),
         stoneMat
       );
-      plinthBox.position.y = -foundationDepth * 0.5;
+      plinthBox.position.set(0, -foundationDepth * 0.5, zCenter);
       plinthBox.castShadow = true;
       plinthBox.receiveShadow = true;
       gablesGroup.add(plinthBox);
 
-      // Main side-to-side pitched roof running along X
-      const { roofGeom: mainRoofGeom, gableGeom: mainGableGeom } = createGableRoofGeometry(L, W, roofH, 0.32);
-      const mainRoof = new THREE.Mesh(mainRoofGeom, roofMat);
-      mainRoof.position.y = eaveH;
-      mainRoof.castShadow = true;
-      mainRoof.receiveShadow = true;
-      gablesGroup.add(mainRoof);
-
-      const mainGables = new THREE.Mesh(mainGableGeom, stoneMat);
-      mainGables.position.y = eaveH;
-      mainGables.castShadow = true;
-      mainGables.receiveShadow = true;
-      gablesGroup.add(mainGables);
-
-      const mainRidge = new THREE.Mesh(
-        new THREE.BoxGeometry(L + 0.64, 0.24, 0.34),
-        ridgeMat
-      );
-      mainRidge.position.y = eaveH + roofH + 0.04;
-      mainRidge.castShadow = true;
-      gablesGroup.add(mainRidge);
-
-      // Two symmetrical front-facing cross-gables
-      const gableW = L * 0.5 - 0.04;
+      // Twin M-gable roof running continuously North-South across both front & rear ranges
+      const gableW = L * 0.5;
       const hgw = gableW * 0.5;
-      const crossLen = W;
       const rakeLen = Math.hypot(hgw, roofH);
       const rakeAngle = Math.atan2(roofH, hgw);
 
       for (const gx of [-L * 0.25, L * 0.25]) {
         const { roofGeom: crossRoofGeom, gableGeom: crossGableGeom } = createGableRoofGeometry(
-          crossLen,
+          totalDepth,
           gableW,
           roofH,
-          0.22
+          0.20
         );
         const crossRoof = new THREE.Mesh(crossRoofGeom, roofMat);
         crossRoof.rotation.y = Math.PI / 2;
-        crossRoof.position.set(gx, eaveH, 0);
+        crossRoof.position.set(gx, eaveH, zCenter);
         crossRoof.castShadow = true;
         crossRoof.receiveShadow = true;
         gablesGroup.add(crossRoof);
 
         const crossGable = new THREE.Mesh(crossGableGeom, stoneMat);
         crossGable.rotation.y = Math.PI / 2;
-        crossGable.position.set(gx, eaveH, 0);
+        crossGable.position.set(gx, eaveH, zCenter);
         crossGable.castShadow = true;
         crossGable.receiveShadow = true;
         gablesGroup.add(crossGable);
 
         const crossRidge = new THREE.Mesh(
-          new THREE.BoxGeometry(0.30, 0.22, frontZ + 0.26),
+          new THREE.BoxGeometry(0.30, 0.22, totalDepth + 0.44),
           ridgeMat
         );
-        crossRidge.position.set(gx, eaveH + roofH + 0.04, (frontZ + 0.26) * 0.5);
+        crossRidge.position.set(gx, eaveH + roofH + 0.04, zCenter);
         crossRidge.castShadow = true;
         gablesGroup.add(crossRidge);
 
-        for (const s of [-1, 1] as const) {
-          const verge = new THREE.Mesh(
-            new THREE.BoxGeometry(rakeLen + 0.14, 0.14, 0.14),
-            stoneMat
-          );
-          verge.position.set(gx + s * hgw * 0.5, eaveH + roofH * 0.5, frontZ + 0.06);
-          verge.rotation.z = -s * rakeAngle;
-          gablesGroup.add(verge);
+        for (const zFace of [frontZ + 0.06, zNorth - 0.06]) {
+          for (const s of [-1, 1] as const) {
+            const verge = new THREE.Mesh(
+              new THREE.BoxGeometry(rakeLen + 0.14, 0.14, 0.14),
+              stoneMat
+            );
+            verge.position.set(gx + s * hgw * 0.5, eaveH + roofH * 0.5, zFace);
+            verge.rotation.z = -s * rakeAngle;
+            gablesGroup.add(verge);
+          }
         }
       }
 

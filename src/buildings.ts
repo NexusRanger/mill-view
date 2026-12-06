@@ -306,6 +306,10 @@ export function buildBuildings(
     metalness: 0.05,
     envMapIntensity: 1.15,
   });
+  const tallWinTiers = [0.18, 0.34, 0.56, 0.78].map((threshold) => ({
+    threshold,
+    mat: tallWinGlassMat.clone(),
+  }));
   const featureWaterMat = new THREE.MeshStandardMaterial({
     color: 0x163854,
     roughness: 0.14,
@@ -2527,7 +2531,15 @@ export function buildBuildings(
       }
 
       // 3D front multi-pane windows with stone sills & drip-mould lintels
-      const addGablesWindow = (x: number, y: number, w: number, h: number, cols: number, rows: number) => {
+      const addGablesWindow = (
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        cols: number,
+        rows: number,
+        glassMat: THREE.MeshStandardMaterial = tallWinGlassMat
+      ) => {
         const wg = new THREE.Group();
         wg.position.set(x, y, frontZ);
 
@@ -2543,7 +2555,7 @@ export function buildBuildings(
         outerFrame.position.z = 0.02;
         wg.add(outerFrame);
 
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, h - 0.14, 0.06), tallWinGlassMat);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(w - 0.14, h - 0.14, 0.06), glassMat);
         glass.position.z = 0.055;
         wg.add(glass);
 
@@ -2564,12 +2576,12 @@ export function buildBuildings(
       };
 
       // Two ground-floor windows, two upper-storey windows, and two smaller gable attic windows
-      addGablesWindow(-3.35, 1.65, 1.85, 1.65, 3, 3);
-      addGablesWindow(3.35, 1.65, 1.85, 1.65, 3, 3);
-      addGablesWindow(-3.35, 4.65, 1.85, 1.55, 3, 3);
-      addGablesWindow(3.35, 4.65, 1.85, 1.55, 3, 3);
-      addGablesWindow(-L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2);
-      addGablesWindow(L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2);
+      addGablesWindow(-3.35, 1.65, 1.85, 1.65, 3, 3, tallWinTiers[2].mat);
+      addGablesWindow(3.35, 1.65, 1.85, 1.65, 3, 3, tallWinTiers[1].mat);
+      addGablesWindow(-3.35, 4.65, 1.85, 1.55, 3, 3, tallWinTiers[3].mat);
+      addGablesWindow(3.35, 4.65, 1.85, 1.55, 3, 3, tallWinTiers[0].mat);
+      addGablesWindow(-L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2, tallWinTiers[3].mat);
+      addGablesWindow(L * 0.25, eaveH + 1.15, 1.15, 1.05, 2, 2, tallWinTiers[2].mat);
 
       // Front entrance door behind the porch
       const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.22, 2.32, 0.10), dormerFrameMat);
@@ -3170,6 +3182,17 @@ export function buildBuildings(
   const stoneNightTint = new THREE.Color(0x8c98ad);
   const brickRoofNightTint = new THREE.Color(0x7e8a9e);
 
+  let currentTallWinGlow = 0;
+  const syncTallWinMaterials = () => {
+    const occ = windowOccupancyUniform.value;
+    const litIntensity =
+      currentTallWinGlow <= 0.1 ? 0.04 : Math.min(0.95, currentTallWinGlow * 0.55);
+    tallWinGlassMat.emissiveIntensity = occ >= 0.10 ? litIntensity : 0.02;
+    for (const tier of tallWinTiers) {
+      tier.mat.emissiveIntensity = occ >= tier.threshold ? litIntensity : 0.02;
+    }
+  };
+
   return {
     group,
     setWindowGlow: (intensity: number) => {
@@ -3177,10 +3200,12 @@ export function buildBuildings(
       for (const entry of facadeEntries) {
         entry.mat.emissiveIntensity = val;
       }
-      tallWinGlassMat.emissiveIntensity = intensity <= 0.1 ? 0.04 : Math.min(0.95, intensity * 0.55);
+      currentTallWinGlow = intensity;
+      syncTallWinMaterials();
     },
     setWindowOccupancy: (occupancy: number) => {
       windowOccupancyUniform.value = THREE.MathUtils.clamp(occupancy, 0, 1);
+      syncTallWinMaterials();
     },
     setNightFactor: (nightFactor: number) => {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);

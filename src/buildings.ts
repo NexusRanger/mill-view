@@ -1874,13 +1874,6 @@ export function buildBuildings(
           }
 
           wgMiddlemoor.add(basinGroup);
-
-          // Paved flagstone door path from Middlemoor doorway out to the roadway
-          const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 8.2), playnesPavingMat);
-          doorPathPatch.rotation.x = -Math.PI / 2;
-          doorPathPatch.position.set(2.75, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
-          doorPathPatch.receiveShadow = true;
-          wgMiddlemoor.add(doorPathPatch);
         }
       }
 

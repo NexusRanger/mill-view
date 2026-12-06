@@ -3476,17 +3476,38 @@ export function buildLandscape(
       snowDustUniform.value = snowVisual;
 
       const stepDt = Math.min(dt, 0.1);
+      const nightRoostBlend = THREE.MathUtils.smoothstep(currentNightFactor, 0.35, 0.72);
+      // Calm sheltered roosting spots on open water just off the pond island (119.5, 113.5)
+      const roostSpots: [number, number][] = [
+        [111.8, 113.8], // Swan 1
+        [113.0, 115.6], // Swan 2
+        [112.4, 105.2], // Goose 1
+        [113.8, 106.6], // Goose 2
+        [114.2, 118.4], // Duck 1
+        [115.5, 119.6], // Duck 2
+        [113.2, 120.2], // Duck 3
+        [116.8, 121.0], // Duck 4
+        [118.0, 122.2], // Duck 5
+      ];
       for (let w = 0; w < waterfowlList.length; w++) {
         const wf = waterfowlList[w];
         const ang = elapsed * wf.speed * wf.dir + wf.phase;
-        const patrolX = wf.cx + Math.cos(ang) * wf.rx;
-        const patrolZ = wf.cz + Math.sin(ang) * wf.rz;
-        let vx = -Math.sin(ang) * wf.rx * wf.dir;
-        let vz = Math.cos(ang) * wf.rz * wf.dir;
+        const dayX = wf.cx + Math.cos(ang) * wf.rx;
+        const dayZ = wf.cz + Math.sin(ang) * wf.rz;
+        const [rx, rz] = roostSpots[w % roostSpots.length];
+        const roostX = rx + Math.cos(elapsed * 0.12 + wf.phase) * 0.35;
+        const roostZ = rz + Math.sin(elapsed * 0.10 + wf.phase) * 0.35;
+        const patrolX = THREE.MathUtils.lerp(dayX, roostX, nightRoostBlend);
+        const patrolZ = THREE.MathUtils.lerp(dayZ, roostZ, nightRoostBlend);
+        let vx = THREE.MathUtils.lerp(-Math.sin(ang) * wf.rx * wf.dir, -Math.sin(elapsed * 0.12 + wf.phase) * 0.04, nightRoostBlend);
+        let vz = THREE.MathUtils.lerp(Math.cos(ang) * wf.rz * wf.dir, Math.cos(elapsed * 0.10 + wf.phase) * 0.04, nightRoostBlend);
 
         if (wf.kind === 'swan') {
           let chasing = false;
-          if (wf.chaseTimer !== undefined && wf.chaseTimer > 0 && wf.chaseTargetIdx !== undefined) {
+          if (nightRoostBlend > 0.35) {
+            wf.chaseTimer = 0;
+            wf.chaseTargetIdx = undefined;
+          } else if (wf.chaseTimer !== undefined && wf.chaseTimer > 0 && wf.chaseTargetIdx !== undefined) {
             const target = waterfowlList[wf.chaseTargetIdx];
             const tdx = target.x - wf.x;
             const tdz = target.z - wf.z;
@@ -3649,8 +3670,19 @@ export function buildLandscape(
             }
           }
         } else {
-          wf.x = patrolX;
-          wf.z = patrolZ;
+          const pdx = patrolX - wf.x;
+          const pdz = patrolZ - wf.z;
+          const pDist = Math.hypot(pdx, pdz);
+          if (pDist > 0.25) {
+            const spd = Math.min(0.9, pDist * 1.4);
+            vx = (pdx / pDist) * spd;
+            vz = (pdz / pDist) * spd;
+            wf.x += vx * stepDt;
+            wf.z += vz * stepDt;
+          } else {
+            wf.x = patrolX;
+            wf.z = patrolZ;
+          }
         }
 
         const targetYaw = Math.atan2(vx, vz);
@@ -3660,11 +3692,14 @@ export function buildLandscape(
         wf.yaw += dYaw * Math.min(1, stepDt * 6.0);
 
         const isActive = (wf.chaseTimer ?? 0) > 0 || (wf.fleeTimer ?? 0) > 0;
-        const bobFreq = isActive ? 7.5 : 2.5;
-        const bobAmp = isActive ? 0.032 : 0.018;
+        const bobFreq = isActive ? 7.5 : THREE.MathUtils.lerp(2.5, 1.3, nightRoostBlend);
+        const bobAmp = isActive ? 0.032 : THREE.MathUtils.lerp(0.018, 0.008, nightRoostBlend);
         wf.group.position.set(wf.x, wf.baseY + Math.sin(elapsed * bobFreq + wf.phase) * bobAmp, wf.z);
         wf.group.rotation.y = wf.yaw;
-        wf.group.rotation.x = Math.sin(elapsed * (isActive ? 6.5 : 2.1) + wf.phase) * (isActive ? 0.08 : 0.04);
+        wf.group.rotation.x = Math.sin(elapsed * (isActive ? 6.5 : 2.1) + wf.phase) * (isActive ? 0.08 : 0.04 * (1 - 0.6 * nightRoostBlend));
+        if (wf.neckGroup) {
+          wf.neckGroup.rotation.x = THREE.MathUtils.lerp(0, 0.42, nightRoostBlend);
+        }
       }
 
       if (christmasLightsGroup.visible) {

@@ -1800,64 +1800,76 @@ export function buildBuildings(
             basinGroup.add(benchGroup);
           }
 
-          // Solid stone basin retaining walls with a 45-degree chamfered SE corner (0.95, 5.45) -> (2.85, 3.55)
+          // Very short stone kerb (0.24m above gravel/roadway) with black 3-rail iron fence on top
           const chamferLen = Math.hypot(1.90, 1.90);
           const chamferYaw = Math.atan2(1.90, -1.90);
+          const kerbH = 0.56;
+          const kerbY = -0.04; // top at +0.24m above gravel/roadway, bottom -0.32m
 
-          const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(3.85, 2.1, 0.28), stoneMat);
-          basinFrontWall.position.set(-0.95, -0.95, basinDepth);
+          const basinFrontWall = new THREE.Mesh(new THREE.BoxGeometry(3.85, kerbH, 0.28), stoneMat);
+          basinFrontWall.position.set(-0.95, kerbY, basinDepth);
           basinFrontWall.castShadow = true;
           basinFrontWall.receiveShadow = true;
           basinGroup.add(basinFrontWall);
 
-          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 3.55), stoneMat);
-          basinSideWall.position.set(2.85, -0.95, 1.775);
+          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, kerbH, 3.55), stoneMat);
+          basinSideWall.position.set(2.85, kerbY, 1.775);
           basinSideWall.castShadow = true;
           basinSideWall.receiveShadow = true;
           basinGroup.add(basinSideWall);
 
-          const basinChamferWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, chamferLen + 0.14), stoneMat);
-          basinChamferWall.position.set(1.90, -0.95, 4.50);
+          const basinChamferWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, kerbH, chamferLen + 0.14), stoneMat);
+          basinChamferWall.position.set(1.90, kerbY, 4.50);
           basinChamferWall.rotation.y = chamferYaw;
           basinChamferWall.castShadow = true;
           basinChamferWall.receiveShadow = true;
           basinGroup.add(basinChamferWall);
 
-          // Black iron railings along front, 45-degree chamfered corner, and door-path side
+          // Black 3-rail iron railings mounted on top of the short stone kerb (+0.24m)
           const railTopFront = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.04, 0.04), ironMat);
-          railTopFront.position.set(-0.95, 1.08, basinDepth);
+          railTopFront.position.set(-0.95, 1.18, basinDepth);
           basinGroup.add(railTopFront);
           const railMidFront = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.03, 0.03), ironMat);
-          railMidFront.position.set(-0.95, 0.60, basinDepth);
+          railMidFront.position.set(-0.95, 0.72, basinDepth);
           basinGroup.add(railMidFront);
-          const postGeom = new THREE.BoxGeometry(0.045, 1.02, 0.045);
+          const railLowFront = new THREE.Mesh(new THREE.BoxGeometry(3.80, 0.03, 0.03), ironMat);
+          railLowFront.position.set(-0.95, 0.44, basinDepth);
+          basinGroup.add(railLowFront);
+          const postGeom = new THREE.BoxGeometry(0.045, 0.96, 0.045);
           for (const px of [-2.85, -1.58, -0.32, 0.95]) {
             const post = new THREE.Mesh(postGeom, ironMat);
-            post.position.set(px, 0.60, basinDepth);
+            post.position.set(px, 0.72, basinDepth);
             basinGroup.add(post);
           }
 
           const railTopChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, chamferLen), ironMat);
-          railTopChamfer.position.set(1.90, 1.08, 4.50);
+          railTopChamfer.position.set(1.90, 1.18, 4.50);
           railTopChamfer.rotation.y = chamferYaw;
           basinGroup.add(railTopChamfer);
           const railMidChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, chamferLen), ironMat);
-          railMidChamfer.position.set(1.90, 0.60, 4.50);
+          railMidChamfer.position.set(1.90, 0.72, 4.50);
           railMidChamfer.rotation.y = chamferYaw;
           basinGroup.add(railMidChamfer);
+          const railLowChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, chamferLen), ironMat);
+          railLowChamfer.position.set(1.90, 0.44, 4.50);
+          railLowChamfer.rotation.y = chamferYaw;
+          basinGroup.add(railLowChamfer);
           const chamferPost = new THREE.Mesh(postGeom, ironMat);
-          chamferPost.position.set(1.90, 0.60, 4.50);
+          chamferPost.position.set(1.90, 0.72, 4.50);
           basinGroup.add(chamferPost);
 
           const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 3.55), ironMat);
-          railTopSide.position.set(2.85, 1.08, 1.775);
+          railTopSide.position.set(2.85, 1.18, 1.775);
           basinGroup.add(railTopSide);
           const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 3.55), ironMat);
-          railMidSide.position.set(2.85, 0.60, 1.775);
+          railMidSide.position.set(2.85, 0.72, 1.775);
           basinGroup.add(railMidSide);
+          const railLowSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 3.55), ironMat);
+          railLowSide.position.set(2.85, 0.44, 1.775);
+          basinGroup.add(railLowSide);
           for (const pz of [1.18, 2.36, 3.55]) {
             const sidePost = new THREE.Mesh(postGeom, ironMat);
-            sidePost.position.set(2.85, 0.60, pz);
+            sidePost.position.set(2.85, 0.72, pz);
             basinGroup.add(sidePost);
           }
 

@@ -194,6 +194,29 @@ export function buildTerrain(
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
+      {
+        vec2 dMill = vTerrainWorldPos.xz - vec2(-12.0, -90.6);
+        float uMill = dot(dMill, vec2(0.47373, 0.88067));
+        float vMill = dot(dMill, vec2(0.88067, -0.47373));
+        float forecourtMask =
+          smoothstep(4.45, 4.85, uMill) * (1.0 - smoothstep(12.6, 13.4, uMill)) *
+          smoothstep(-12.8, -12.0, vMill) * (1.0 - smoothstep(-6.4, -6.1, vMill));
+        if (forecourtMask > 0.001) {
+          float vRoad = -15.0 + (vMill + 12.0) * 0.22;
+          vec2 roadXZ = vTerrainWorldPos.xz + (vRoad - vMill) * vec2(0.88067, -0.47373);
+          vec2 roadUv = vec2(
+            (roadXZ.x + ${halfW.toFixed(1)}) / ${widthM.toFixed(1)},
+            (${halfD.toFixed(1)} - roadXZ.y) / ${depthM.toFixed(1)}
+          );
+          vec3 roadCol = texture2D(map, roadUv).rgb;
+          float pathMask =
+            smoothstep(4.55, 4.90, uMill) * (1.0 - smoothstep(6.65, 7.05, uMill)) *
+            smoothstep(-12.1, -11.6, vMill) * (1.0 - smoothstep(-6.4, -6.1, vMill));
+          vec3 pathCol = mix(roadCol, vec3(0.185, 0.180, 0.172), 0.78);
+          vec3 cleanCol = mix(roadCol, pathCol, pathMask);
+          diffuseColor.rgb = mix(diffuseColor.rgb, cleanCol, forecourtMask);
+        }
+      }
       vec3 d1 = texture2D(uDetailMap, vTerrainWorldPos.xz * 0.22).rgb;
       vec3 d2 = texture2D(uDetailMap, vTerrainWorldPos.xz * 0.68).rgb;
       vec3 detailBlend = 0.68 + (d1 * 0.55 + d2 * 0.45) * 0.56;

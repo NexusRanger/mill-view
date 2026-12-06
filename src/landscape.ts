@@ -18,7 +18,8 @@ export interface LandscapeRig {
     weather: WeatherState,
     cameraPos: THREE.Vector3,
     cameraTarget: THREE.Vector3,
-    suppressClearView?: boolean
+    suppressClearView?: boolean,
+    hour?: number
   ) => void;
   setSeason: (season: Season) => void;
   setTreesVisible: (visible: boolean) => void;
@@ -1772,20 +1773,6 @@ export function buildLandscape(
     // -----------------------------------------------------------------------
     // 5c. Swimming Mute Swans (2), Canada Geese (2) & Mallard Ducks (5) on Mill Pond
     // -----------------------------------------------------------------------
-    const wakeMat = new THREE.MeshBasicMaterial({
-      color: 0xdcebf2,
-      transparent: true,
-      opacity: 0.22,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const addWakeRing = (bird: THREE.Group, rInner: number, rOuter: number) => {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(rInner, rOuter, 16), wakeMat);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(0, 0.02, -rInner * 0.35);
-      bird.add(ring);
-    };
-
     const buildGoose = (): THREE.Group => {
       const bird = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8d8274, roughness: 0.78 });
@@ -1842,7 +1829,6 @@ export function buildLandscape(
       bill.position.set(0, 0.575, 0.49);
       bird.add(bill);
 
-      addWakeRing(bird, 0.28, 0.62);
       return bird;
     };
 
@@ -1920,7 +1906,6 @@ export function buildLandscape(
       bill.position.set(0, 0.28, 0.305);
       bird.add(bill);
 
-      addWakeRing(bird, 0.18, 0.42);
       return bird;
     };
 
@@ -3462,7 +3447,8 @@ export function buildLandscape(
       weather: WeatherState,
       cameraPos: THREE.Vector3,
       _cameraTarget: THREE.Vector3,
-      suppressClearView = false
+      suppressClearView = false,
+      hour = 12
     ) => {
       waterUniforms.uTime.value = elapsed;
       waterUniforms.uSunDir.value.copy(sunDir);
@@ -3911,9 +3897,15 @@ export function buildLandscape(
         for (const b of headlightBeams) b.visible = showBeams;
 
         const defaultCycleLen = roadTotalLen + 140; // ~140m gap off-map so traffic is occasional
+        const afterMidnight = hour >= 0 && hour < 5.5;
 
-        for (const car of trafficCars) {
-          const carCycleLen = car.cycleLen ?? defaultCycleLen;
+        for (let ci = 0; ci < trafficCars.length; ci++) {
+          const car = trafficCars[ci];
+          if (afterMidnight && ci > 0) {
+            car.mesh.visible = false;
+            continue;
+          }
+          const carCycleLen = (car.cycleLen ?? defaultCycleLen) * (afterMidnight ? 2.4 : 1);
           const rawPos = (car.phase + elapsed * car.speed) % carCycleLen;
           if (rawPos > roadTotalLen - 32) {
             car.mesh.visible = false;

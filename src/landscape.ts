@@ -2553,6 +2553,7 @@ export function buildLandscape(
     speed: number;
     phase: number;
     cycleLen?: number;
+    isBus?: boolean;
   }
   const trafficCars: TrafficCar[] = [];
   const headMat = new THREE.MeshStandardMaterial({
@@ -3015,6 +3016,7 @@ export function buildLandscape(
         speed: 13.5,
         phase: 80,
         cycleLen: 12150, // 12150m / 13.5 m/s = 900s (15 mins)
+        isBus: true,
       });
     }
   }
@@ -3804,19 +3806,23 @@ export function buildLandscape(
           continue;
         }
 
-        ga.walkTimer = (ga.walkTimer ?? 0) - sDt;
-        if (ga.walkTimer <= 0) {
-          ga.isWalking = !ga.isWalking;
-          const h1 = sheepHash((ga.seed ?? g) + elapsed * 0.73);
-          const h2 = sheepHash((ga.seed ?? g) * 2.1 + elapsed * 1.37);
-          if (ga.isWalking) {
-            const ang = h1 * Math.PI * 2;
-            const dist = 2.5 + h2 * 4.5;
-            ga.targetX = ga.homeX + Math.cos(ang) * dist;
-            ga.targetZ = ga.homeZ + Math.sin(ang) * dist;
-            ga.walkTimer = 6.0 + h1 * 7.0;
-          } else {
-            ga.walkTimer = 7.0 + h2 * 10.0;
+        if (nightRoostBlend > 0.35) {
+          ga.isWalking = false;
+        } else {
+          ga.walkTimer = (ga.walkTimer ?? 0) - sDt;
+          if (ga.walkTimer <= 0) {
+            ga.isWalking = !ga.isWalking;
+            const h1 = sheepHash((ga.seed ?? g) + elapsed * 0.73);
+            const h2 = sheepHash((ga.seed ?? g) * 2.1 + elapsed * 1.37);
+            if (ga.isWalking) {
+              const ang = h1 * Math.PI * 2;
+              const dist = 2.5 + h2 * 4.5;
+              ga.targetX = ga.homeX + Math.cos(ang) * dist;
+              ga.targetZ = ga.homeZ + Math.sin(ang) * dist;
+              ga.walkTimer = 6.0 + h1 * 7.0;
+            } else {
+              ga.walkTimer = 7.0 + h2 * 10.0;
+            }
           }
         }
 
@@ -3876,11 +3882,18 @@ export function buildLandscape(
         }
 
         if (!ga.isWalking) {
+          const sx = ga.x ?? ga.homeX;
+          const sz = ga.z ?? ga.homeZ;
+          const targetY = sampleY(sx, sz) - 0.24 * nightRoostBlend;
+          ga.group.position.y += (targetY - ga.group.position.y) * Math.min(1, sDt * 3.5);
           for (let l = 0; l < ga.legs.length; l++) {
-            ga.legs[l].rotation.x += (0 - ga.legs[l].rotation.x) * Math.min(1, sDt * 6.0);
+            const restLegRot = (l < 2 ? 1.05 : -1.05) * nightRoostBlend;
+            ga.legs[l].rotation.x += (restLegRot - ga.legs[l].rotation.x) * Math.min(1, sDt * 4.5);
           }
           const grazeHead = 0.56 + Math.sin(elapsed * 1.15 + ga.phase) * 0.14;
-          ga.headGroup.rotation.x += (grazeHead - ga.headGroup.rotation.x) * Math.min(1, sDt * 4.0);
+          const restHead = 0.20 + Math.sin(elapsed * 0.7 + ga.phase) * 0.04;
+          const desiredHead = THREE.MathUtils.lerp(grazeHead, restHead, nightRoostBlend);
+          ga.headGroup.rotation.x += (desiredHead - ga.headGroup.rotation.x) * Math.min(1, sDt * 4.0);
         }
       }
 
@@ -3901,6 +3914,10 @@ export function buildLandscape(
 
         for (let ci = 0; ci < trafficCars.length; ci++) {
           const car = trafficCars[ci];
+          if (car.isBus && (hour < 7 || hour >= 21)) {
+            car.mesh.visible = false;
+            continue;
+          }
           if (afterMidnight && ci > 0) {
             car.mesh.visible = false;
             continue;

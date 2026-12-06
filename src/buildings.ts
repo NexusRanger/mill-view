@@ -1581,21 +1581,21 @@ export function buildBuildings(
 
         // Corner sunken water feature & black iron railings aligned forward with the courtyard wing stonework
         {
-          const basinDepth = 7.71;
+          const basinDepth = 5.45;
           const basinGroup = new THREE.Group();
           basinGroup.position.set(-1.2, midGroundY, midFrontZ - 0.02);
 
           // Curved yellow contour of the Middlemoor pool from top-right near door path to bottom-left wing
           const midPoolCurve = new THREE.SplineCurve([
             new THREE.Vector2(1.65, 0.15),
-            new THREE.Vector2(2.35, 1.35),
-            new THREE.Vector2(2.45, 3.05),
-            new THREE.Vector2(2.50, 4.65),
-            new THREE.Vector2(1.90, 5.65),
-            new THREE.Vector2(0.70, 6.45),
-            new THREE.Vector2(-0.70, 7.10),
-            new THREE.Vector2(-1.85, 7.42),
-            new THREE.Vector2(-2.85, 7.42),
+            new THREE.Vector2(2.35, 1.15),
+            new THREE.Vector2(2.45, 2.35),
+            new THREE.Vector2(2.50, 3.45),
+            new THREE.Vector2(1.90, 4.15),
+            new THREE.Vector2(0.70, 4.75),
+            new THREE.Vector2(-0.70, 5.10),
+            new THREE.Vector2(-1.85, 5.20),
+            new THREE.Vector2(-2.85, 5.20),
           ]);
           const midPoolPts = midPoolCurve.getPoints(22);
 
@@ -1763,7 +1763,7 @@ export function buildBuildings(
           // Wooden bench backed against the outside of the 45-degree corner railing, facing SW into the sun
           {
             const benchGroup = new THREE.Group();
-            benchGroup.position.set(2.16, 0.02, 7.02);
+            benchGroup.position.set(2.16, 0.02, 4.76);
             benchGroup.rotation.y = -Math.PI * 0.75;
 
             const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x9c6e42, roughness: 0.80 });
@@ -1800,7 +1800,7 @@ export function buildBuildings(
             basinGroup.add(benchGroup);
           }
 
-          // Solid stone basin retaining walls with a 45-degree chamfered SE corner (0.95, 7.71) -> (2.85, 5.81)
+          // Solid stone basin retaining walls with a 45-degree chamfered SE corner (0.95, 5.45) -> (2.85, 3.55)
           const chamferLen = Math.hypot(1.90, 1.90);
           const chamferYaw = Math.atan2(1.90, -1.90);
 
@@ -1810,14 +1810,14 @@ export function buildBuildings(
           basinFrontWall.receiveShadow = true;
           basinGroup.add(basinFrontWall);
 
-          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 5.85), stoneMat);
-          basinSideWall.position.set(2.85, -0.95, 2.905);
+          const basinSideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, 3.55), stoneMat);
+          basinSideWall.position.set(2.85, -0.95, 1.775);
           basinSideWall.castShadow = true;
           basinSideWall.receiveShadow = true;
           basinGroup.add(basinSideWall);
 
           const basinChamferWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.1, chamferLen + 0.14), stoneMat);
-          basinChamferWall.position.set(1.90, -0.95, 6.76);
+          basinChamferWall.position.set(1.90, -0.95, 4.50);
           basinChamferWall.rotation.y = chamferYaw;
           basinChamferWall.castShadow = true;
           basinChamferWall.receiveShadow = true;
@@ -1838,57 +1838,30 @@ export function buildBuildings(
           }
 
           const railTopChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, chamferLen), ironMat);
-          railTopChamfer.position.set(1.90, 1.08, 6.76);
+          railTopChamfer.position.set(1.90, 1.08, 4.50);
           railTopChamfer.rotation.y = chamferYaw;
           basinGroup.add(railTopChamfer);
           const railMidChamfer = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, chamferLen), ironMat);
-          railMidChamfer.position.set(1.90, 0.60, 6.76);
+          railMidChamfer.position.set(1.90, 0.60, 4.50);
           railMidChamfer.rotation.y = chamferYaw;
           basinGroup.add(railMidChamfer);
           const chamferPost = new THREE.Mesh(postGeom, ironMat);
-          chamferPost.position.set(1.90, 0.60, 6.76);
+          chamferPost.position.set(1.90, 0.60, 4.50);
           basinGroup.add(chamferPost);
 
-          const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 5.81), ironMat);
-          railTopSide.position.set(2.85, 1.08, 2.905);
+          const railTopSide = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 3.55), ironMat);
+          railTopSide.position.set(2.85, 1.08, 1.775);
           basinGroup.add(railTopSide);
-          const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 5.81), ironMat);
-          railMidSide.position.set(2.85, 0.60, 2.905);
+          const railMidSide = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 3.55), ironMat);
+          railMidSide.position.set(2.85, 0.60, 1.775);
           basinGroup.add(railMidSide);
-          for (const pz of [1.45, 2.90, 4.35, 5.81]) {
+          for (const pz of [1.18, 2.36, 3.55]) {
             const sidePost = new THREE.Mesh(postGeom, ironMat);
             sidePost.position.set(2.85, 0.60, pz);
             basinGroup.add(sidePost);
           }
 
           wgMiddlemoor.add(basinGroup);
-
-          // Wooden garden bench in front of the black railings
-          {
-            const teakMat = new THREE.MeshStandardMaterial({ color: 0x8d6e4c, roughness: 0.85 });
-            const bench = new THREE.Group();
-            bench.position.set(-1.6, 0, basinDepth + 0.52);
-            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.46), teakMat);
-            seat.position.y = 0.44;
-            seat.castShadow = true;
-            bench.add(seat);
-            const back = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.48, 0.06), teakMat);
-            back.position.set(0, 0.72, -0.20);
-            back.rotation.x = -0.14;
-            back.castShadow = true;
-            bench.add(back);
-            for (const lx of [-0.68, 0.68]) {
-              for (const lz of [-0.18, 0.18]) {
-                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.06), teakMat);
-                leg.position.set(lx, 0.22, lz);
-                bench.add(leg);
-              }
-              const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.44), teakMat);
-              arm.position.set(lx, 0.62, 0);
-              bench.add(arm);
-            }
-            basinGroup.add(bench);
-          }
 
           // Paved flagstone door path from Middlemoor doorway out to the roadway
           const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 8.2), playnesPavingMat);
@@ -2309,19 +2282,19 @@ export function buildBuildings(
           wgCourtyard.add(wg);
         };
 
-        // Top & middle storeys (2 columns) + ground floor (left & center-right)
+        // Top & middle storeys (2 columns, keeping right column clear of chimney pedestal at x >= 2.71) + ground floor
         addCourtyardWindow(-2.15, 6.35, 1.18, 1.55, tallWinTiers[1].mat);
-        addCourtyardWindow(3.15, 6.35, 1.18, 1.55, tallWinTiers[2].mat);
+        addCourtyardWindow(1.95, 6.35, 1.05, 1.55, tallWinTiers[2].mat);
         addCourtyardWindow(-2.15, 4.35, 1.12, 0.85, tallWinTiers[3].mat);
-        addCourtyardWindow(3.15, 4.35, 1.12, 0.85, tallWinTiers[0].mat);
+        addCourtyardWindow(1.95, 4.35, 1.02, 0.85, tallWinTiers[0].mat);
         addCourtyardWindow(-3.35, 1.40, 1.18, 1.65, tallWinTiers[2].mat);
-        addCourtyardWindow(1.05, 1.30, 1.18, 1.45, tallWinTiers[1].mat);
+        addCourtyardWindow(0.35, 1.30, 1.18, 1.45, tallWinTiers[1].mat);
 
         const cDownpipe = new THREE.Mesh(
           new THREE.CylinderGeometry(0.055, 0.055, 8.1, 8),
           ironMat
         );
-        cDownpipe.position.set(2.25, 4.05, southZ + 0.08);
+        cDownpipe.position.set(1.18, 4.05, southZ + 0.08);
         wgCourtyard.add(cDownpipe);
       }
 

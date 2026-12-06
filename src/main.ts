@@ -428,6 +428,17 @@ async function init() {
       camOffset: [-48, 22, 34],
     },
     {
+      id: 'avening',
+      title: 'Avening',
+      subtitle: 'Between Middlemoor & Playnes · Dunkirk Mills',
+      description:
+        'Historic mill section between Playnes and Middlemoor, accessed through the same front doorway as Middlemoor Mill.',
+      x: -16.4,
+      y: 22.8,
+      z: -95.0,
+      camOffset: [-50, 22, 28],
+    },
+    {
       id: 'playnes',
       title: 'Playnes',
       subtitle: 'North-Front Mill Range · Dunkirk Mills',
@@ -542,6 +553,12 @@ async function init() {
       labelOverride: 'Playnes Mill',
       pos: new THREE.Vector3(-64.0, 22.0, -106.0),
       target: new THREE.Vector3(-26.5, 8.0, -109.5),
+    },
+    {
+      poiId: 'avening',
+      labelOverride: 'Avening Mill',
+      pos: new THREE.Vector3(-46.0, 17.5, -92.0),
+      target: new THREE.Vector3(-15.0, 7.0, -86.0),
     },
     {
       poiId: 'middlemoor',

@@ -1506,10 +1506,61 @@ export function buildBuildings(
             doorGroup.add(tm);
           }
 
-          // Dark name plaque & black coach lantern on the right of the door
-          const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.04), ironMat);
+          // Black "MIDDLEMOOR MILL 14-23 / AVENING MILL 1-9" plaque & coach lantern on right, twin intercoms on left
+          const midSignCanvas = document.createElement('canvas');
+          midSignCanvas.width = 256;
+          midSignCanvas.height = 128;
+          const mCtx = midSignCanvas.getContext('2d');
+          if (mCtx) {
+            mCtx.fillStyle = '#15181c';
+            mCtx.fillRect(0, 0, 256, 128);
+            mCtx.strokeStyle = '#60666e';
+            mCtx.lineWidth = 4;
+            mCtx.strokeRect(4, 4, 248, 120);
+            mCtx.fillStyle = '#f4f1ea';
+            mCtx.font = 'bold 19px Georgia, serif';
+            mCtx.textAlign = 'center';
+            mCtx.fillText('MIDDLEMOOR', 128, 34);
+            mCtx.fillText('MILL  14\u201323', 128, 56);
+            mCtx.fillText('AVENING', 128, 86);
+            mCtx.fillText('MILL  1\u20139', 128, 108);
+          }
+          const midSignTex = new THREE.CanvasTexture(midSignCanvas);
+          midSignTex.colorSpace = THREE.SRGBColorSpace;
+          const plaque = new THREE.Mesh(
+            new THREE.BoxGeometry(0.46, 0.24, 0.03),
+            [
+              ironMat,
+              ironMat,
+              ironMat,
+              ironMat,
+              new THREE.MeshStandardMaterial({ map: midSignTex, roughness: 0.45 }),
+              ironMat,
+            ]
+          );
           plaque.position.set(1.02, 1.55, 0.04);
           doorGroup.add(plaque);
+
+          const intercomFrameMat = new THREE.MeshStandardMaterial({
+            color: 0x4b5058,
+            roughness: 0.45,
+            metalness: 0.55,
+          });
+          const intercomFaceMat = new THREE.MeshStandardMaterial({
+            color: 0xc8ccd2,
+            emissive: new THREE.Color(0xffe4aa),
+            emissiveIntensity: 0.16,
+            roughness: 0.35,
+            metalness: 0.3,
+          });
+          for (const ix of [-0.92, -1.14]) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 0.05), intercomFrameMat);
+            box.position.set(ix, 1.48, 0.03);
+            doorGroup.add(box);
+            const face = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.02), intercomFaceMat);
+            face.position.set(ix, 1.47, 0.055);
+            doorGroup.add(face);
+          }
 
           const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), ironMat);
           bracket.position.set(0.86, 2.1, 0.09);
@@ -1812,8 +1863,35 @@ export function buildBuildings(
 
           wgMiddlemoor.add(basinGroup);
 
-          // Light-grey door path from Middlemoor doorway out to the roadway
-          const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 8.2), courtyardGravelMat);
+          // Wooden garden bench in front of the black railings
+          {
+            const teakMat = new THREE.MeshStandardMaterial({ color: 0x8d6e4c, roughness: 0.85 });
+            const bench = new THREE.Group();
+            bench.position.set(-1.6, 0, basinDepth + 0.52);
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.07, 0.46), teakMat);
+            seat.position.y = 0.44;
+            seat.castShadow = true;
+            bench.add(seat);
+            const back = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.48, 0.06), teakMat);
+            back.position.set(0, 0.72, -0.20);
+            back.rotation.x = -0.14;
+            back.castShadow = true;
+            bench.add(back);
+            for (const lx of [-0.68, 0.68]) {
+              for (const lz of [-0.18, 0.18]) {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.06), teakMat);
+                leg.position.set(lx, 0.22, lz);
+                bench.add(leg);
+              }
+              const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.44), teakMat);
+              arm.position.set(lx, 0.62, 0);
+              bench.add(arm);
+            }
+            basinGroup.add(bench);
+          }
+
+          // Paved flagstone door path from Middlemoor doorway out to the roadway
+          const doorPathPatch = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 8.2), playnesPavingMat);
           doorPathPatch.rotation.x = -Math.PI / 2;
           doorPathPatch.position.set(2.75, midGroundY + 0.03, midFrontZ - 0.02 + 4.10);
           doorPathPatch.receiveShadow = true;

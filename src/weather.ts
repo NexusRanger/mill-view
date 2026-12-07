@@ -215,10 +215,11 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 15000);
-      const resp = await fetch(url, { signal: controller.signal });
-      window.clearTimeout(timer);
+      const hasAbort = typeof AbortController !== 'undefined';
+      const controller = hasAbort && attempt === 0 ? new AbortController() : null;
+      const timer = controller ? window.setTimeout(() => controller.abort(), 15000) : null;
+      const resp = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (timer !== null) window.clearTimeout(timer);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       const cur = data.current ?? {};
@@ -253,9 +254,45 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
       };
     } catch {
       if (attempt === 0) {
-        await new Promise((r) => window.setTimeout(r, 1500));
+        await new Promise((r) => window.setTimeout(r, 1200));
       }
     }
+  }
+
+  // Backup fallback for older devices if Open-Meteo is blocked or fails TLS
+  try {
+    const resp = await fetch('https://wttr.in/Nailsworth,UK?format=j1');
+    if (resp.ok) {
+      const data = await resp.json();
+      const cur = data?.current_condition?.[0];
+      if (cur) {
+        const tempC = Number(cur.temp_C);
+        const windKmh = Number(cur.windspeedKmph ?? 12);
+        const cloudPct = Number(cur.cloudcover ?? 40);
+        if (Number.isFinite(tempC)) {
+          lastKnownTempC = tempC;
+          const windMph = Math.round(windKmh * 0.621371);
+          return {
+            hour,
+            timeStr,
+            season,
+            weather: {
+              condition: cloudPct > 65 ? 'overcast' : 'partly_cloudy',
+              cloudCover: Math.max(0, Math.min(1, cloudPct / 100)),
+              windSpeedKmh: Number.isFinite(windKmh) ? windKmh : 12,
+              precipIntensity: 0,
+              isSnow: false,
+              fogBoost: 0.15,
+              tempC,
+              label: `Live · ${tempC.toFixed(1)}°C · ${windMph} mph`,
+              isLiveNow: true,
+            },
+          };
+        }
+      }
+    }
+  } catch {
+    // Fall through to offline fallback
   }
 
   return {

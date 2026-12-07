@@ -107,14 +107,6 @@ export function createUI(
   root.appendChild(fsWeatherPill);
   const fsWeatherText = fsWeatherPill.querySelector('#fs-weather-text') as HTMLElement;
 
-  const clockViewBtn = document.createElement('button');
-  clockViewBtn.type = 'button';
-  clockViewBtn.className = 'clock-view-btn glass';
-  clockViewBtn.id = 'clock-view-btn';
-  clockViewBtn.innerHTML =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span>Clock View</span>';
-  root.appendChild(clockViewBtn);
-
   const clockViewOverlay = document.createElement('div');
   clockViewOverlay.className = 'clock-view-overlay';
   clockViewOverlay.id = 'clock-view-overlay';
@@ -203,11 +195,6 @@ export function createUI(
       resetIdleTimer();
     }
   };
-
-  clockViewBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    setClockView(true);
-  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && document.body.classList.contains('clock-view')) {
@@ -486,6 +473,13 @@ export function createUI(
             </svg>
             <span>Share</span>
           </button>
+          <button type="button" class="clock-view-btn" id="clock-view-btn" title="Fullscreen live clock & weather">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15.5 14" />
+            </svg>
+            <span>Clock</span>
+          </button>
           <button type="button" class="christmas-btn" id="christmas-btn">
             <span>✦</span>
             <span>Christmas</span>
@@ -573,6 +567,7 @@ export function createUI(
   const refreshLabel = panel.querySelector('#refresh-label') as HTMLElement;
   const castHelpBtn = panel.querySelector('#cast-help-btn') as HTMLButtonElement;
   const shareBtn = panel.querySelector('#share-btn') as HTMLButtonElement;
+  const clockViewBtn = panel.querySelector('#clock-view-btn') as HTMLButtonElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
@@ -628,8 +623,14 @@ export function createUI(
     if (weather.isLiveNow) {
       fsWeatherText.textContent = `${formatHour(hour)} UK · ${weather.label}`;
     }
-    if (typeof weather.tempC === 'number' && Number.isFinite(weather.tempC)) {
-      clockTempEl.textContent = `${Math.round(weather.tempC)}°C`;
+    let tempVal: number | undefined =
+      typeof weather.tempC === 'number' && Number.isFinite(weather.tempC) ? weather.tempC : undefined;
+    if (tempVal === undefined) {
+      const m = weather.label.match(/(-?\d+(?:\.\d+)?)°C/);
+      if (m) tempVal = Number(m[1]);
+    }
+    if (tempVal !== undefined && Number.isFinite(tempVal)) {
+      clockTempEl.textContent = `${Math.round(tempVal)}°C`;
     }
     const windMph = Math.round(weather.windSpeedKmh * 0.621371);
     clockWindEl.textContent = `${windMph} mph`;
@@ -657,6 +658,32 @@ export function createUI(
     document.body.classList.toggle('christmas-mode', christmasActive);
     if (christmasActive) setNowActive(false);
     actions.onChristmasToggle(christmasActive);
+  });
+
+  clockViewBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    hideNowFsToast();
+    if (!document.body.classList.contains('tv-fullscreen')) {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          applyFullscreenUi(true);
+        }
+      } catch {
+        applyFullscreenUi(true);
+      }
+    }
+    setClockView(true);
+    if (!nowActive) {
+      nowBtn.disabled = true;
+      liveStatus.textContent = 'Fetching live Nailsworth weather...';
+      try {
+        await actions.onNowToggle(true);
+      } finally {
+        nowBtn.disabled = false;
+      }
+    }
   });
 
   nowBtn.addEventListener('click', async () => {

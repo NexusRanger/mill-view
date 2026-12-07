@@ -861,31 +861,35 @@ body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
 }
 
 .clock-view-btn {
-  position: fixed;
-  top: 56px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 26;
-  display: none;
+  flex: 0 0 auto;
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px;
-  border-radius: 999px;
-  color: #e4faeb;
-  border-color: rgba(116, 214, 148, 0.45);
-  font-size: 0.74rem;
-  font-weight: 500;
+  justify-content: center;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(116, 214, 148, 0.42);
+  background: rgba(94, 186, 125, 0.14);
+  color: #d6f7e0;
+  font-size: 0.67rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.35s ease, transform 0.2s ease, border-color 0.2s ease;
+  transition: all 0.18s ease;
+}
+
+.clock-view-btn svg {
+  width: 12px;
+  height: 12px;
+  color: #6ee799;
+  flex-shrink: 0;
 }
 
 .clock-view-btn:hover {
+  background: rgba(94, 186, 125, 0.28);
   border-color: rgba(116, 214, 148, 0.85);
   color: #ffffff;
-}
-
-body.tv-fullscreen.now-live-active:not(.tv-idle):not(.clock-view) .clock-view-btn {
-  display: flex;
 }
 
 .clock-view-overlay {
@@ -1124,14 +1128,6 @@ body.christmas-mode .christmas-garland {
   .fullscreen-btn {
     top: auto;
     bottom: 72px;
-    left: auto;
-    right: 16px;
-    transform: none;
-  }
-
-  .clock-view-btn {
-    top: auto;
-    bottom: 114px;
     left: auto;
     right: 16px;
     transform: none;

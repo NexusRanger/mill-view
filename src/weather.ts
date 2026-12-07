@@ -199,6 +199,8 @@ function mapWmoCode(
   };
 }
 
+let lastKnownTempC: number | undefined;
+
 export async function fetchLiveWeatherAtDunkirk(): Promise<{
   weather: WeatherState;
   hour: number;
@@ -211,57 +213,68 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
     '&current=temperature_2m,relative_humidity_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m' +
     '&timezone=Europe%2FLondon';
 
-  try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 7000);
-    const resp = await fetch(url, { signal: controller.signal });
-    window.clearTimeout(timer);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    const cur = data.current ?? {};
-    const code = Number(cur.weather_code ?? 1);
-    const cloudPct = Number(cur.cloud_cover ?? 40);
-    const windKmh = Number(cur.wind_speed_10m ?? 10);
-    const tempC = Number(cur.temperature_2m ?? 10);
-    const rainMm = Number(cur.rain ?? cur.precipitation ?? 0);
-    const snowCm = Number(cur.snowfall ?? 0);
-    const humidity = Number(cur.relative_humidity_2m ?? 75);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 15000);
+      const resp = await fetch(url, { signal: controller.signal });
+      window.clearTimeout(timer);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const cur = data.current ?? {};
+      const code = Number(cur.weather_code ?? 1);
+      const cloudPct = Number(cur.cloud_cover ?? 40);
+      const windKmh = Number(cur.wind_speed_10m ?? 10);
+      const tempC = Number(cur.temperature_2m ?? 10);
+      const rainMm = Number(cur.rain ?? cur.precipitation ?? 0);
+      const snowCm = Number(cur.snowfall ?? 0);
+      const humidity = Number(cur.relative_humidity_2m ?? 75);
 
-    const mapped = mapWmoCode(code, cloudPct, rainMm, snowCm);
-    const humFog = humidity >= 92 ? 0.12 : 0;
-    const windMph = Math.round(windKmh * 0.621371);
+      lastKnownTempC = tempC;
+      const mapped = mapWmoCode(code, cloudPct, rainMm, snowCm);
+      const humFog = humidity >= 92 ? 0.12 : 0;
+      const windMph = Math.round(windKmh * 0.621371);
 
-    return {
-      hour,
-      timeStr,
-      season,
-      weather: {
-        condition: mapped.condition,
-        cloudCover: Math.max(0, Math.min(1, cloudPct / 100)),
-        windSpeedKmh: windKmh,
-        precipIntensity: mapped.precipIntensity,
-        isSnow: mapped.isSnow,
-        fogBoost: Math.min(1, mapped.fogBoost + humFog),
-        tempC,
-        label: `${mapped.desc} · ${tempC.toFixed(1)}°C · ${windMph} mph`,
-        isLiveNow: true,
-      },
-    };
-  } catch {
-    return {
-      hour,
-      timeStr,
-      season,
-      weather: {
-        condition: 'partly_cloudy',
-        cloudCover: 0.45,
-        windSpeedKmh: 12,
-        precipIntensity: 0,
-        isSnow: false,
-        fogBoost: 0.2,
-        label: 'Live clock (weather offline)',
-        isLiveNow: true,
-      },
-    };
+      return {
+        hour,
+        timeStr,
+        season,
+        weather: {
+          condition: mapped.condition,
+          cloudCover: Math.max(0, Math.min(1, cloudPct / 100)),
+          windSpeedKmh: windKmh,
+          precipIntensity: mapped.precipIntensity,
+          isSnow: mapped.isSnow,
+          fogBoost: Math.min(1, mapped.fogBoost + humFog),
+          tempC,
+          label: `${mapped.desc} · ${tempC.toFixed(1)}°C · ${windMph} mph`,
+          isLiveNow: true,
+        },
+      };
+    } catch {
+      if (attempt === 0) {
+        await new Promise((r) => window.setTimeout(r, 1500));
+      }
+    }
   }
+
+  return {
+    hour,
+    timeStr,
+    season,
+    weather: {
+      condition: 'partly_cloudy',
+      cloudCover: 0.45,
+      windSpeedKmh: 12,
+      precipIntensity: 0,
+      isSnow: false,
+      fogBoost: 0.2,
+      tempC: lastKnownTempC,
+      label:
+        lastKnownTempC !== undefined
+          ? `Live clock · ${lastKnownTempC.toFixed(1)}°C`
+          : 'Live clock (weather offline)',
+      isLiveNow: true,
+    },
+  };
 }

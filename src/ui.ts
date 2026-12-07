@@ -137,12 +137,28 @@ export function createUI(
     minute: '2-digit',
     hour12: false,
   });
+  let lastClockStr = '';
   const updateClockDigits = () => {
-    clockTimeEl.textContent = ukTimeFormatter.format(new Date());
+    const formatted = ukTimeFormatter.format(new Date());
+    if (formatted !== lastClockStr) {
+      lastClockStr = formatted;
+      clockTimeEl.textContent = formatted;
+    }
   };
   let clockTickTimer: number | null = null;
   let wakeLockSentinel: WakeLockSentinel | null = null;
   let clockEnteredAt = 0;
+
+  const scheduleClockTick = () => {
+    if (clockTickTimer !== null) {
+      window.clearTimeout(clockTickTimer);
+      clockTickTimer = null;
+    }
+    if (!document.body.classList.contains('clock-view')) return;
+    updateClockDigits();
+    const msToNextSec = 1000 - (Date.now() % 1000) + 25;
+    clockTickTimer = window.setTimeout(scheduleClockTick, msToNextSec);
+  };
 
   const requestWakeLock = async () => {
     try {
@@ -176,13 +192,11 @@ export function createUI(
     if (active) {
       clockEnteredAt = performance.now();
       hideFsAutoHideToast();
-      updateClockDigits();
-      if (clockTickTimer !== null) window.clearInterval(clockTickTimer);
-      clockTickTimer = window.setInterval(updateClockDigits, 1000);
+      scheduleClockTick();
       void requestWakeLock();
     } else {
       if (clockTickTimer !== null) {
-        window.clearInterval(clockTickTimer);
+        window.clearTimeout(clockTickTimer);
         clockTickTimer = null;
       }
       void releaseWakeLock();
@@ -1090,6 +1104,9 @@ export function createUI(
 
   return {
     updatePoiPositions: (camera: THREE.Camera) => {
+      if (document.body.classList.contains('clock-view')) {
+        updateClockDigits();
+      }
       if (!labelsVisible || document.body.classList.contains('tv-fullscreen')) return;
       const w = window.innerWidth;
       const h = window.innerHeight;

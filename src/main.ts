@@ -1383,7 +1383,7 @@ async function init() {
   window.setInterval(async () => {
     if (!currentWeather.isLiveNow) return;
     liveRefreshCount++;
-    if (liveRefreshCount % 5 === 0) {
+    if (liveRefreshCount % 5 === 0 || currentWeather.tempC === undefined) {
       const live = await fetchLiveWeatherAtDunkirk();
       if (!currentWeather.isLiveNow) return;
       currentHour = live.hour;

@@ -925,14 +925,13 @@ body.clock-view .now-fs-toast {
 
 .clock-view-weather {
   position: fixed;
-  top: clamp(18px, 3.5vw, 38px);
-  left: clamp(20px, 4vw, 48px);
+  top: clamp(34px, 5.2vw, 58px);
+  left: clamp(26px, 4.5vw, 56px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  color: #ffffff;
-  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.78), 0 1px 4px rgba(0, 0, 0, 0.9);
+  color: #8ce6ff;
   user-select: none;
 }
 
@@ -942,28 +941,71 @@ body.clock-view .now-fs-toast {
   line-height: 0.96;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  color: #8ce6ff;
+  text-shadow:
+    0 0 22px rgba(110, 220, 255, 0.55),
+    0 0 46px rgba(70, 185, 255, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.85);
+}
+
+.clock-view-temp[data-tier='cold'] {
+  color: #9aeaff;
+  text-shadow:
+    0 0 22px rgba(120, 225, 255, 0.58),
+    0 0 46px rgba(80, 195, 255, 0.30),
+    0 3px 14px rgba(0, 0, 0, 0.85);
+}
+
+.clock-view-temp[data-tier='cool'] {
+  color: #82f0cb;
+  text-shadow:
+    0 0 22px rgba(110, 235, 190, 0.52),
+    0 0 46px rgba(70, 200, 155, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.85);
+}
+
+.clock-view-temp[data-tier='mild'] {
+  color: #ffd47d;
+  text-shadow:
+    0 0 22px rgba(255, 200, 100, 0.55),
+    0 0 46px rgba(255, 165, 60, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.85);
+}
+
+.clock-view-temp[data-tier='warm'] {
+  color: #ff9c6b;
+  text-shadow:
+    0 0 22px rgba(255, 140, 85, 0.58),
+    0 0 46px rgba(255, 95, 50, 0.30),
+    0 3px 14px rgba(0, 0, 0, 0.85);
 }
 
 .clock-view-wind {
   font-size: clamp(1.35rem, 3.4vw, 2.35rem);
   font-weight: 600;
   line-height: 1.15;
-  color: rgba(235, 244, 252, 0.92);
+  color: #d6ecff;
   font-variant-numeric: tabular-nums;
-  margin-top: 4px;
+  margin-top: 6px;
+  text-shadow:
+    0 0 14px rgba(160, 215, 255, 0.42),
+    0 2px 10px rgba(0, 0, 0, 0.85);
 }
 
 .clock-view-time {
   position: fixed;
-  top: clamp(18px, 3.5vw, 38px);
-  right: clamp(20px, 4vw, 48px);
+  top: clamp(34px, 5.2vw, 58px);
+  right: clamp(26px, 4.5vw, 56px);
   font-size: clamp(3.4rem, 9vw, 6.8rem);
   font-weight: 700;
   line-height: 0.96;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: #ffe39c;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.78), 0 1px 4px rgba(0, 0, 0, 0.9);
+  text-shadow:
+    0 0 24px rgba(255, 212, 115, 0.55),
+    0 0 52px rgba(255, 180, 70, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.85);
   user-select: none;
 }
 

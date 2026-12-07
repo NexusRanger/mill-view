@@ -630,7 +630,10 @@ export function createUI(
       if (m) tempVal = Number(m[1]);
     }
     if (tempVal !== undefined && Number.isFinite(tempVal)) {
-      clockTempEl.textContent = `${Math.round(tempVal)}°C`;
+      const roundedTemp = Math.round(tempVal);
+      clockTempEl.textContent = `${roundedTemp}°C`;
+      clockTempEl.dataset.tier =
+        roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
     }
     const windMph = Math.round(weather.windSpeedKmh * 0.621371);
     clockWindEl.textContent = `${windMph} mph`;

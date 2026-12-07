@@ -638,11 +638,15 @@ export function createUI(
         roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
       clockTempEl.dataset.tier = tier;
       clockTimeEl.dataset.tier = tier;
+      clockWindEl.dataset.tier = tier;
+      clockWeatherEl.dataset.tier = tier;
       const windMph = Math.round(weather.windSpeedKmh * 0.621371);
       clockWindEl.textContent = `${windMph} mph`;
       clockWeatherEl.style.display = '';
     } else {
       delete clockTimeEl.dataset.tier;
+      delete clockWindEl.dataset.tier;
+      delete clockWeatherEl.dataset.tier;
       clockWeatherEl.style.display = 'none';
     }
     updateClockDigits();

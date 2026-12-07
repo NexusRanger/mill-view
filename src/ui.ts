@@ -119,9 +119,11 @@ export function createUI(
     <div class="clock-view-time" id="clock-view-time">--:--</div>
   `;
   root.appendChild(clockViewOverlay);
+  const clockWeatherEl = clockViewOverlay.querySelector('.clock-view-weather') as HTMLElement;
   const clockTempEl = clockViewOverlay.querySelector('#clock-view-temp') as HTMLElement;
   const clockWindEl = clockViewOverlay.querySelector('#clock-view-wind') as HTMLElement;
   const clockTimeEl = clockViewOverlay.querySelector('#clock-view-time') as HTMLElement;
+  clockWeatherEl.style.display = 'none';
 
   const ukTimeFormatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/London',
@@ -634,9 +636,12 @@ export function createUI(
       clockTempEl.textContent = `${roundedTemp}°C`;
       clockTempEl.dataset.tier =
         roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
+      const windMph = Math.round(weather.windSpeedKmh * 0.621371);
+      clockWindEl.textContent = `${windMph} mph`;
+      clockWeatherEl.style.display = '';
+    } else {
+      clockWeatherEl.style.display = 'none';
     }
-    const windMph = Math.round(weather.windSpeedKmh * 0.621371);
-    clockWindEl.textContent = `${windMph} mph`;
     updateClockDigits();
     if (statusText !== undefined) {
       liveStatus.textContent = statusText;

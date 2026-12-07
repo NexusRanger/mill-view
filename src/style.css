@@ -931,40 +931,40 @@ body.clock-view .now-fs-toast {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  color: #8ce6ff;
+  color: #78b8cf;
   user-select: none;
-  --crt-glow: rgba(95, 205, 255, 0.20);
+  --crt-glow: rgba(110, 185, 215, 0.18);
 }
 
 .clock-view-weather[data-tier='cold'],
 .clock-view-time[data-tier='cold'] {
-  --crt-glow: rgba(110, 215, 255, 0.22);
+  --crt-glow: rgba(115, 190, 220, 0.18);
 }
 
 .clock-view-weather[data-tier='cool'],
 .clock-view-time[data-tier='cool'] {
-  --crt-glow: rgba(95, 225, 180, 0.20);
+  --crt-glow: rgba(105, 195, 165, 0.17);
 }
 
 .clock-view-weather[data-tier='mild'],
 .clock-view-time[data-tier='mild'] {
-  --crt-glow: rgba(255, 195, 85, 0.22);
+  --crt-glow: rgba(215, 178, 105, 0.18);
 }
 
 .clock-view-weather[data-tier='warm'],
 .clock-view-time[data-tier='warm'] {
-  --crt-glow: rgba(255, 125, 70, 0.22);
+  --crt-glow: rgba(210, 130, 95, 0.18);
 }
 
 .clock-view-weather::before,
 .clock-view-time::before {
   content: '';
   position: absolute;
-  inset: -26px -34px;
+  inset: -34px -46px;
   z-index: -1;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, var(--crt-glow) 0%, rgba(0, 0, 0, 0) 70%);
-  filter: blur(12px);
+  background: radial-gradient(ellipse at center, var(--crt-glow) 0%, rgba(0, 0, 0, 0) 72%);
+  filter: blur(16px);
   pointer-events: none;
 }
 
@@ -972,16 +972,17 @@ body.clock-view .now-fs-toast {
 .clock-view-wind,
 .clock-view-time {
   font-variant-numeric: tabular-nums;
-  color: #8ce6ff;
+  color: #78b8cf;
+  opacity: 0.90;
   text-shadow:
-    0 0 12px rgba(130, 228, 255, 0.72),
-    0 0 32px rgba(80, 195, 255, 0.42),
-    0 3px 14px rgba(0, 0, 0, 0.85);
+    0 0 8px rgba(120, 195, 225, 0.45),
+    0 0 24px rgba(95, 175, 210, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.78);
 }
 
 .clock-view-temp,
 .clock-view-time {
-  font-size: clamp(3.4rem, 9vw, 6.8rem);
+  font-size: clamp(5.1rem, 13.5vw, 10.2rem);
   font-weight: 700;
   line-height: 0.96;
   letter-spacing: -0.02em;
@@ -990,55 +991,55 @@ body.clock-view .now-fs-toast {
 .clock-view-temp[data-tier='cold'],
 .clock-view-wind[data-tier='cold'],
 .clock-view-time[data-tier='cold'] {
-  color: #9aeaff;
+  color: #7dc0d9;
   text-shadow:
-    0 0 12px rgba(140, 232, 255, 0.75),
-    0 0 34px rgba(85, 200, 255, 0.44),
-    0 3px 14px rgba(0, 0, 0, 0.85);
+    0 0 8px rgba(125, 200, 230, 0.46),
+    0 0 24px rgba(95, 180, 215, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.78);
 }
 
 .clock-view-temp[data-tier='cool'],
 .clock-view-wind[data-tier='cool'],
 .clock-view-time[data-tier='cool'] {
-  color: #82f0cb;
+  color: #6ec4a6;
   text-shadow:
-    0 0 12px rgba(120, 240, 200, 0.72),
-    0 0 34px rgba(70, 205, 160, 0.42),
-    0 3px 14px rgba(0, 0, 0, 0.85);
+    0 0 8px rgba(110, 200, 170, 0.44),
+    0 0 24px rgba(85, 175, 145, 0.26),
+    0 3px 14px rgba(0, 0, 0, 0.78);
 }
 
 .clock-view-temp[data-tier='mild'],
 .clock-view-wind[data-tier='mild'],
 .clock-view-time[data-tier='mild'] {
-  color: #ffd47d;
+  color: #d4b16a;
   text-shadow:
-    0 0 12px rgba(255, 210, 115, 0.74),
-    0 0 34px rgba(255, 170, 65, 0.44),
-    0 3px 14px rgba(0, 0, 0, 0.85);
+    0 0 8px rgba(215, 180, 105, 0.45),
+    0 0 24px rgba(195, 155, 80, 0.27),
+    0 3px 14px rgba(0, 0, 0, 0.78);
 }
 
 .clock-view-temp[data-tier='warm'],
 .clock-view-wind[data-tier='warm'],
 .clock-view-time[data-tier='warm'] {
-  color: #ff9c6b;
+  color: #cf8663;
   text-shadow:
-    0 0 12px rgba(255, 150, 95, 0.75),
-    0 0 34px rgba(255, 100, 55, 0.45),
-    0 3px 14px rgba(0, 0, 0, 0.85);
+    0 0 8px rgba(210, 135, 100, 0.46),
+    0 0 24px rgba(190, 110, 75, 0.28),
+    0 3px 14px rgba(0, 0, 0, 0.78);
 }
 
 .clock-view-wind {
-  font-size: clamp(1.35rem, 3.4vw, 2.35rem);
+  font-size: clamp(2.0rem, 5.1vw, 3.5rem);
   font-weight: 600;
   line-height: 1.15;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .clock-view-time {
   position: fixed;
   top: clamp(34px, 5.2vw, 58px);
   right: clamp(26px, 4.5vw, 56px);
-  --crt-glow: rgba(95, 205, 255, 0.20);
+  --crt-glow: rgba(110, 185, 215, 0.18);
   user-select: none;
 }
 

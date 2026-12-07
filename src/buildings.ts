@@ -3005,6 +3005,191 @@ export function buildBuildings(
       continue;
     }
 
+    if (bldg.role === 'mill_georgian' && bldg.wings[0]) {
+      const w = bldg.wings[0];
+      const wg = addWing(bldg, w, true, {
+        roofType: 'hip',
+        hipRidgeHalfLen: Math.max(0.8, w.length * 0.18),
+        skipDormers: true,
+        skipChimneys: true,
+      });
+
+      const hl = w.length * 0.5;
+      const hw = w.width * 0.5;
+      const eaveH = w.eaveH;
+
+      // Clean Cotswold stone North (-X) end wall (replaces generic procedural gable windows)
+      const northStoneFace = new THREE.Mesh(
+        new THREE.BoxGeometry(0.10, eaveH, w.width),
+        stoneMat
+      );
+      northStoneFace.position.set(-hl - 0.01, eaveH * 0.5, 0);
+      northStoneFace.castShadow = true;
+      northStoneFace.receiveShadow = true;
+      wg.add(northStoneFace);
+
+      // North (-X) elevation: dark brown double-glazed ground-floor entrance door + lintel + sign
+      const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x4b2a1e, roughness: 0.65 });
+      const doorZ = 0.2;
+      const doorLintel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 2.55), stoneMat);
+      doorLintel.position.set(-hl - 0.06, 2.38, doorZ);
+      wg.add(doorLintel);
+
+      const doorSurround = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.24, 2.26), doorFrameMat);
+      doorSurround.position.set(-hl - 0.04, 1.12, doorZ);
+      wg.add(doorSurround);
+
+      const doorGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 1.88, 1.94),
+        tallWinTiers[1].mat
+      );
+      doorGlass.position.set(-hl - 0.07, 1.14, doorZ);
+      wg.add(doorGlass);
+
+      for (const dz of [-0.52, 0, 0.52]) {
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.96, 0.07), doorFrameMat);
+        mullion.position.set(-hl - 0.08, 1.14, doorZ + dz);
+        wg.add(mullion);
+      }
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 2.02), doorFrameMat);
+      transom.position.set(-hl - 0.08, 1.52, doorZ);
+      wg.add(transom);
+
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.52), stoneMat);
+      plaque.position.set(-hl - 0.06, 1.72, doorZ + 1.48);
+      wg.add(plaque);
+
+      // North (-X) elevation: 3 stacked 4-light stone-mullioned casement windows
+      const addNorthWindow = (wy: number, wz: number, winW = 2.25, winH = 1.55, cols = 4, rows = 2) => {
+        const winG = new THREE.Group();
+        winG.position.set(-hl - 0.05, wy, wz);
+
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, winW + 0.24), stoneMat);
+        sill.position.set(-0.03, -winH * 0.5 - 0.065, 0);
+        winG.add(sill);
+
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.15, winW + 0.28), stoneMat);
+        lintel.position.set(-0.02, winH * 0.5 + 0.075, 0);
+        winG.add(lintel);
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, winH, winW), dormerFrameMat);
+        winG.add(frame);
+
+        const glass = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, winH - 0.14, winW - 0.14),
+          tallWinTiers[Math.round(wy) % tallWinTiers.length].mat
+        );
+        glass.position.x = -0.04;
+        winG.add(glass);
+
+        for (let c = 1; c < cols; c++) {
+          const cz = -winW * 0.5 + (c / cols) * winW;
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.10, winH - 0.08, 0.055), dormerFrameMat);
+          m.position.set(-0.045, 0, cz);
+          winG.add(m);
+        }
+        for (let r = 1; r < rows; r++) {
+          const cy = -winH * 0.5 + (r / rows) * winH;
+          const t = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, winW - 0.08), dormerFrameMat);
+          t.position.set(-0.045, cy, 0);
+          winG.add(t);
+        }
+        wg.add(winG);
+      };
+
+      for (const wy of [4.25, 7.25, 10.25]) {
+        addNorthWindow(wy, doorZ);
+      }
+
+      // Gabled dormer on the North-East hip slope
+      const dormerGroup = new THREE.Group();
+      dormerGroup.position.set(-hl + 1.1, eaveH + 0.25, -2.55);
+      dormerGroup.rotation.y = -Math.PI / 2;
+      const dBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 1.85), stoneMat);
+      dBody.position.set(0, 0.65, 0.35);
+      dBody.castShadow = true;
+      dormerGroup.add(dBody);
+      const { roofGeom: dRoofGeom, gableGeom: dGableGeom } = createGableRoofGeometry(2.15, 1.55, 0.85, 0.16);
+      const dRoof = new THREE.Mesh(dRoofGeom, roofMat);
+      dRoof.rotation.y = Math.PI / 2;
+      dRoof.position.set(0, 1.32, 0.35);
+      dRoof.castShadow = true;
+      dormerGroup.add(dRoof);
+      const dGable = new THREE.Mesh(dGableGeom, stoneMat);
+      dGable.rotation.y = Math.PI / 2;
+      dGable.position.set(0, 1.32, 0.35);
+      dormerGroup.add(dGable);
+      const dWin = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 0.10), dormerFrameMat);
+      dWin.position.set(0, 0.78, 1.29);
+      dormerGroup.add(dWin);
+      const dGlass = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.08), tallWinTiers[2].mat);
+      dGlass.position.set(0, 0.78, 1.31);
+      dormerGroup.add(dGlass);
+      const dMull = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.90, 0.12), dormerFrameMat);
+      dMull.position.set(0, 0.78, 1.31);
+      dormerGroup.add(dMull);
+      wg.add(dormerGroup);
+
+      // East (-Z) projecting stone gable wing visible on the left from North-East
+      const eastGableW = 6.8;
+      const eastGableD = 4.6;
+      const eastRoofH = 3.4;
+      const { roofGeom: egRoofGeom, gableGeom: egGableGeom } = createGableRoofGeometry(
+        eastGableD,
+        eastGableW,
+        eastRoofH,
+        0.24
+      );
+      const egRoof = new THREE.Mesh(egRoofGeom, roofMat);
+      egRoof.rotation.y = Math.PI / 2;
+      egRoof.position.set(-1.3, eaveH, -hw + eastGableD * 0.5 - 0.65);
+      egRoof.castShadow = true;
+      egRoof.receiveShadow = true;
+      wg.add(egRoof);
+
+      const egGable = new THREE.Mesh(egGableGeom, stoneMat);
+      egGable.rotation.y = Math.PI / 2;
+      egGable.position.set(-1.3, eaveH, -hw + eastGableD * 0.5 - 0.65);
+      egGable.castShadow = true;
+      egGable.receiveShadow = true;
+      wg.add(egGable);
+
+      const egWall = new THREE.Mesh(
+        new THREE.BoxGeometry(eastGableW, eaveH, eastGableD),
+        stoneMat
+      );
+      egWall.position.set(-1.3, eaveH * 0.5, -hw + eastGableD * 0.5 - 0.65);
+      egWall.castShadow = true;
+      egWall.receiveShadow = true;
+      wg.add(egWall);
+
+      const egRidge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.22, eastGableD + 0.45),
+        ridgeMat
+      );
+      egRidge.position.set(-1.3, eaveH + eastRoofH + 0.04, -hw + eastGableD * 0.5 - 0.65);
+      wg.add(egRidge);
+
+      const egAtticWin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.95, 0.12), dormerFrameMat);
+      egAtticWin.position.set(-1.3, eaveH + 0.95, -hw - 0.67);
+      wg.add(egAtticWin);
+      const egAtticGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(1.58, 0.78, 0.08),
+        tallWinTiers[0].mat
+      );
+      egAtticGlass.position.set(-1.3, eaveH + 0.95, -hw - 0.70);
+      wg.add(egAtticGlass);
+
+      // Vertical rainwater downpipes on the North-East and North-West corners
+      for (const pz of [-hw + 2.35, hw - 0.15]) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, eaveH, 8), ironMat);
+        pipe.position.set(-hl - 0.08, eaveH * 0.5, pz);
+        wg.add(pipe);
+      }
+
+      continue;
+    }
+
     const largestArea = Math.max(...bldg.wings.map((w) => w.length * w.width), 0);
     bldg.wings.forEach((wing) => {
       const shiftedWing =

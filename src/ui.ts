@@ -634,12 +634,15 @@ export function createUI(
     if (tempVal !== undefined && Number.isFinite(tempVal)) {
       const roundedTemp = Math.round(tempVal);
       clockTempEl.textContent = `${roundedTemp}°C`;
-      clockTempEl.dataset.tier =
+      const tier =
         roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
+      clockTempEl.dataset.tier = tier;
+      clockTimeEl.dataset.tier = tier;
       const windMph = Math.round(weather.windSpeedKmh * 0.621371);
       clockWindEl.textContent = `${windMph} mph`;
       clockWeatherEl.style.display = '';
     } else {
+      delete clockTimeEl.dataset.tier;
       clockWeatherEl.style.display = 'none';
     }
     updateClockDigits();

@@ -107,6 +107,100 @@ export function createUI(
   root.appendChild(fsWeatherPill);
   const fsWeatherText = fsWeatherPill.querySelector('#fs-weather-text') as HTMLElement;
 
+  const clockViewBtn = document.createElement('button');
+  clockViewBtn.type = 'button';
+  clockViewBtn.className = 'clock-view-btn glass';
+  clockViewBtn.id = 'clock-view-btn';
+  clockViewBtn.innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span>Clock View</span>';
+  root.appendChild(clockViewBtn);
+
+  const clockViewOverlay = document.createElement('div');
+  clockViewOverlay.className = 'clock-view-overlay';
+  clockViewOverlay.id = 'clock-view-overlay';
+  clockViewOverlay.setAttribute('aria-hidden', 'true');
+  clockViewOverlay.innerHTML = `
+    <div class="clock-view-weather">
+      <div class="clock-view-temp" id="clock-view-temp">--°C</div>
+      <div class="clock-view-wind" id="clock-view-wind">-- mph</div>
+    </div>
+    <div class="clock-view-time" id="clock-view-time">--:--</div>
+  `;
+  root.appendChild(clockViewOverlay);
+  const clockTempEl = clockViewOverlay.querySelector('#clock-view-temp') as HTMLElement;
+  const clockWindEl = clockViewOverlay.querySelector('#clock-view-wind') as HTMLElement;
+  const clockTimeEl = clockViewOverlay.querySelector('#clock-view-time') as HTMLElement;
+
+  const ukTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const updateClockDigits = () => {
+    clockTimeEl.textContent = ukTimeFormatter.format(new Date());
+  };
+  let clockTickTimer: number | null = null;
+  let wakeLockSentinel: WakeLockSentinel | null = null;
+  let clockEnteredAt = 0;
+
+  const requestWakeLock = async () => {
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinel> } };
+      if (nav.wakeLock && !wakeLockSentinel) {
+        wakeLockSentinel = await nav.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+        });
+      }
+    } catch {
+      // Wake Lock not supported or blocked
+    }
+  };
+  const releaseWakeLock = async () => {
+    try {
+      if (wakeLockSentinel) {
+        await wakeLockSentinel.release();
+        wakeLockSentinel = null;
+      }
+    } catch {
+      wakeLockSentinel = null;
+    }
+  };
+
+  const setClockView = (active: boolean) => {
+    const currentlyActive = document.body.classList.contains('clock-view');
+    if (active === currentlyActive) return;
+    document.body.classList.toggle('clock-view', active);
+    clockViewOverlay.setAttribute('aria-hidden', active ? 'false' : 'true');
+    if (active) {
+      clockEnteredAt = performance.now();
+      hideFsAutoHideToast();
+      updateClockDigits();
+      if (clockTickTimer !== null) window.clearInterval(clockTickTimer);
+      clockTickTimer = window.setInterval(updateClockDigits, 1000);
+      void requestWakeLock();
+    } else {
+      if (clockTickTimer !== null) {
+        window.clearInterval(clockTickTimer);
+        clockTickTimer = null;
+      }
+      void releaseWakeLock();
+      resetIdleTimer();
+    }
+  };
+
+  clockViewBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setClockView(true);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && document.body.classList.contains('clock-view')) {
+      void requestWakeLock();
+    }
+  });
+
   const nowFsToast = document.createElement('div');
   nowFsToast.className = 'now-fs-toast glass';
   nowFsToast.innerHTML = `
@@ -176,6 +270,7 @@ export function createUI(
       showFsAutoHideToast();
       resetIdleTimer();
     } else {
+      setClockView(false);
       hideFsAutoHideToast();
       document.body.classList.remove('tv-idle');
       if (idleTimer !== null) {
@@ -202,9 +297,22 @@ export function createUI(
   document.addEventListener('fullscreenchange', () => {
     applyFullscreenUi(Boolean(document.fullscreenElement));
   });
-  window.addEventListener('pointerdown', resetIdleTimer, { passive: true });
+  window.addEventListener('pointerdown', (e) => {
+    if (document.body.classList.contains('clock-view') && performance.now() - clockEnteredAt > 350) {
+      if ((e.target as HTMLElement)?.closest('#clock-view-btn')) return;
+      setClockView(false);
+      return;
+    }
+    resetIdleTimer();
+  }, { passive: true });
   window.addEventListener('pointermove', resetIdleTimer, { passive: true });
-  window.addEventListener('keydown', resetIdleTimer, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && document.body.classList.contains('clock-view')) {
+      setClockView(false);
+      return;
+    }
+    resetIdleTimer();
+  }, { passive: true });
   window.addEventListener('touchstart', resetIdleTimer, { passive: true });
 
   // Festive Screen-Border Christmas Garland (visible in Christmas mode, including TV Fullscreen)
@@ -468,6 +576,7 @@ export function createUI(
     nowBtn.classList.toggle('active', active);
     weatherDashBtn.classList.toggle('hidden', !active);
     document.body.classList.toggle('now-live-active', active);
+    if (!active) setClockView(false);
   };
 
   const syncVisualControls = (
@@ -505,6 +614,12 @@ export function createUI(
     if (weather.isLiveNow) {
       fsWeatherText.textContent = `${formatHour(hour)} UK · ${weather.label}`;
     }
+    if (typeof weather.tempC === 'number' && Number.isFinite(weather.tempC)) {
+      clockTempEl.textContent = `${Math.round(weather.tempC)}°C`;
+    }
+    const windMph = Math.round(weather.windSpeedKmh * 0.621371);
+    clockWindEl.textContent = `${windMph} mph`;
+    updateClockDigits();
     if (statusText !== undefined) {
       liveStatus.textContent = statusText;
     } else if (!weather.isLiveNow) {

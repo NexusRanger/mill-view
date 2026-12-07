@@ -860,6 +860,109 @@ body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
   display: flex;
 }
 
+.clock-view-btn {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: #e4faeb;
+  border-color: rgba(116, 214, 148, 0.45);
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.35s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+.clock-view-btn:hover {
+  border-color: rgba(116, 214, 148, 0.85);
+  color: #ffffff;
+}
+
+body.tv-fullscreen.now-live-active:not(.tv-idle):not(.clock-view) .clock-view-btn {
+  display: flex;
+}
+
+.clock-view-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  display: none;
+  pointer-events: none;
+}
+
+body.clock-view .clock-view-overlay {
+  display: block;
+}
+
+body.clock-view {
+  cursor: none;
+}
+
+body.clock-view .title-card,
+body.clock-view .controls-panel,
+body.clock-view .info-card,
+body.clock-view .controls-hint,
+body.clock-view .preset-bar,
+body.clock-view .fullscreen-btn,
+body.clock-view .clock-view-btn,
+body.clock-view .fs-weather-pill,
+body.clock-view .poi-layer,
+body.clock-view .now-fs-toast {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  display: none !important;
+}
+
+.clock-view-weather {
+  position: fixed;
+  top: clamp(18px, 3.5vw, 38px);
+  left: clamp(20px, 4vw, 48px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: #ffffff;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.78), 0 1px 4px rgba(0, 0, 0, 0.9);
+  user-select: none;
+}
+
+.clock-view-temp {
+  font-size: clamp(3.4rem, 9vw, 6.8rem);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-view-wind {
+  font-size: clamp(1.35rem, 3.4vw, 2.35rem);
+  font-weight: 600;
+  line-height: 1.15;
+  color: rgba(235, 244, 252, 0.92);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.clock-view-time {
+  position: fixed;
+  top: clamp(18px, 3.5vw, 38px);
+  right: clamp(20px, 4vw, 48px);
+  font-size: clamp(3.4rem, 9vw, 6.8rem);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.78), 0 1px 4px rgba(0, 0, 0, 0.9);
+  user-select: none;
+}
+
 body.cast-tv-mode .title-card,
 body.cast-tv-mode .controls-panel,
 body.cast-tv-mode .preset-bar,
@@ -1021,6 +1124,14 @@ body.christmas-mode .christmas-garland {
   .fullscreen-btn {
     top: auto;
     bottom: 72px;
+    left: auto;
+    right: 16px;
+    transform: none;
+  }
+
+  .clock-view-btn {
+    top: auto;
+    bottom: 114px;
     left: auto;
     right: 16px;
     transform: none;

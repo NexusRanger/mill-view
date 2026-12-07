@@ -496,7 +496,7 @@ async function init() {
       title: 'North Entrance',
       subtitle: 'A46 Northern Access · Dunkirk Mills',
       description:
-        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park. Turn right for Stroud (3 miles) and M5.',
+        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park. Turn right for Stroud (3.6 miles) and M5.',
       x: -101.6,
       y: 4.5,
       z: -119.2,

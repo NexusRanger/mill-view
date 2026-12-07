@@ -354,6 +354,16 @@ export function createUI(
             </svg>
             <span>Cast</span>
           </button>
+          <button type="button" class="share-btn" id="share-btn" title="Share live link & QR code">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+            <span>Share</span>
+          </button>
           <button type="button" class="christmas-btn" id="christmas-btn">
             <span>✦</span>
             <span>Christmas</span>
@@ -440,6 +450,7 @@ export function createUI(
   const refreshBtn = panel.querySelector('#refresh-btn') as HTMLButtonElement;
   const refreshLabel = panel.querySelector('#refresh-label') as HTMLElement;
   const castHelpBtn = panel.querySelector('#cast-help-btn') as HTMLButtonElement;
+  const shareBtn = panel.querySelector('#share-btn') as HTMLButtonElement;
   const christmasBtn = panel.querySelector('#christmas-btn') as HTMLButtonElement;
   const weatherDashBtn = panel.querySelector('#weather-dash-btn') as HTMLAnchorElement;
   const liveStatus = panel.querySelector('#live-status') as HTMLElement;
@@ -606,7 +617,7 @@ export function createUI(
     const castHelpToast = document.createElement('div');
     castHelpToast.className = 'now-fs-toast glass cast-help-toast';
     castHelpToast.innerHTML = `
-      <span>Direct Cast is unavailable for this 3D view (too data-heavy for Cast receivers). To show on a TV, use Chrome's <strong>⋮ → Cast… → Cast tab</strong> on a PC/Mac, or <strong>Screen Cast / Smart View</strong> in Quick Settings on an Android tablet.</span>
+      <span>Direct Cast is unavailable for this 3D view (too graphics-heavy for Cast receivers). To show on a TV, use Chrome's <strong>⋮ → Cast… → Cast tab</strong> on a PC/Mac, or <strong>Screen Cast / Smart View</strong> in Quick Settings on an Android tablet.</span>
       <button type="button" class="now-fs-close" aria-label="Dismiss">×</button>
     `;
     root.appendChild(castHelpToast);
@@ -628,6 +639,83 @@ export function createUI(
       castHelpToast.classList.add('visible');
       if (castHelpTimer !== null) window.clearTimeout(castHelpTimer);
       castHelpTimer = window.setTimeout(hideCastHelp, 10000);
+    });
+  }
+
+  // Share link & QR code modal
+  {
+    const shareUrl = 'https://nexusranger.github.io/mill-view/';
+    const shareBackdrop = document.createElement('div');
+    shareBackdrop.className = 'share-modal-backdrop hidden';
+    shareBackdrop.innerHTML = `
+      <div class="share-modal glass" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+        <div class="share-modal-header">
+          <div>
+            <div class="share-modal-title" id="share-modal-title">Share Dunkirk Mills 3D</div>
+            <div class="share-modal-sub">Scan the QR code or copy the live view link</div>
+          </div>
+          <button type="button" class="share-modal-close" aria-label="Close share dialog">×</button>
+        </div>
+        <div class="share-qr-wrap">
+          <img src="./qr-mill-view.png" alt="Dunkirk Mills 3D QR Code" class="share-qr-img" />
+        </div>
+        <div class="share-url-row">
+          <input type="text" class="share-url-input" value="${shareUrl}" readonly aria-label="Live view URL" />
+        </div>
+        <div class="share-actions">
+          <button type="button" class="share-action-btn primary" id="share-copy-btn">Copy Link</button>
+          <button type="button" class="share-action-btn ${typeof navigator.share === 'function' ? '' : 'hidden'}" id="share-native-btn">Share…</button>
+          <a class="share-action-btn" href="./qr-mill-view.png" download="dunkirk-mills-qr.png">Save QR</a>
+        </div>
+      </div>
+    `;
+    root.appendChild(shareBackdrop);
+
+    const closeBtn = shareBackdrop.querySelector('.share-modal-close') as HTMLButtonElement;
+    const copyBtn = shareBackdrop.querySelector('#share-copy-btn') as HTMLButtonElement;
+    const nativeBtn = shareBackdrop.querySelector('#share-native-btn') as HTMLButtonElement;
+    const urlInput = shareBackdrop.querySelector('.share-url-input') as HTMLInputElement;
+
+    const closeShare = () => shareBackdrop.classList.add('hidden');
+    const openShare = () => {
+      shareBackdrop.classList.remove('hidden');
+      urlInput.select();
+    };
+
+    shareBtn.addEventListener('click', openShare);
+    closeBtn.addEventListener('click', closeShare);
+    shareBackdrop.addEventListener('click', (e) => {
+      if (e.target === shareBackdrop) closeShare();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !shareBackdrop.classList.contains('hidden')) closeShare();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+      } catch {
+        urlInput.select();
+        document.execCommand('copy');
+      }
+      copyBtn.textContent = 'Copied!';
+      window.setTimeout(() => {
+        copyBtn.textContent = 'Copy Link';
+      }, 1800);
+    });
+
+    nativeBtn.addEventListener('click', async () => {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'Dunkirk Mills 3D',
+            text: 'Explore Dunkirk Mills in Nailsworth in 3D',
+            url: shareUrl,
+          });
+        } catch {
+          // User cancelled native share
+        }
+      }
     });
   }
 

@@ -3043,16 +3043,16 @@ export function buildBuildings(
         new THREE.BoxGeometry(0.08, 1.88, 1.94),
         tallWinTiers[1].mat
       );
-      doorGlass.position.set(-hl - 0.07, 1.14, doorZ);
+      doorGlass.position.set(-hl - 0.10, 1.14, doorZ);
       wg.add(doorGlass);
 
       for (const dz of [-0.52, 0, 0.52]) {
         const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.96, 0.07), doorFrameMat);
-        mullion.position.set(-hl - 0.08, 1.14, doorZ + dz);
+        mullion.position.set(-hl - 0.11, 1.14, doorZ + dz);
         wg.add(mullion);
       }
       const transom = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 2.02), doorFrameMat);
-      transom.position.set(-hl - 0.08, 1.52, doorZ);
+      transom.position.set(-hl - 0.11, 1.52, doorZ);
       wg.add(transom);
 
       const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.52), stoneMat);
@@ -3079,19 +3079,19 @@ export function buildBuildings(
           new THREE.BoxGeometry(0.08, winH - 0.14, winW - 0.14),
           tallWinTiers[Math.round(wy) % tallWinTiers.length].mat
         );
-        glass.position.x = -0.04;
+        glass.position.x = -0.06;
         winG.add(glass);
 
         for (let c = 1; c < cols; c++) {
           const cz = -winW * 0.5 + (c / cols) * winW;
           const m = new THREE.Mesh(new THREE.BoxGeometry(0.10, winH - 0.08, 0.055), dormerFrameMat);
-          m.position.set(-0.045, 0, cz);
+          m.position.set(-0.075, 0, cz);
           winG.add(m);
         }
         for (let r = 1; r < rows; r++) {
           const cy = -winH * 0.5 + (r / rows) * winH;
           const t = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.05, winW - 0.08), dormerFrameMat);
-          t.position.set(-0.045, cy, 0);
+          t.position.set(-0.075, cy, 0);
           winG.add(t);
         }
         wg.add(winG);
@@ -3123,10 +3123,10 @@ export function buildBuildings(
       dWin.position.set(0, 0.78, 1.29);
       dormerGroup.add(dWin);
       const dGlass = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.08), tallWinTiers[2].mat);
-      dGlass.position.set(0, 0.78, 1.31);
+      dGlass.position.set(0, 0.78, 1.34);
       dormerGroup.add(dGlass);
       const dMull = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.90, 0.12), dormerFrameMat);
-      dMull.position.set(0, 0.78, 1.31);
+      dMull.position.set(0, 0.78, 1.35);
       dormerGroup.add(dMull);
       wg.add(dormerGroup);
 
@@ -3177,7 +3177,7 @@ export function buildBuildings(
         new THREE.BoxGeometry(1.58, 0.78, 0.08),
         tallWinTiers[0].mat
       );
-      egAtticGlass.position.set(-1.3, eaveH + 0.95, -hw - 0.70);
+      egAtticGlass.position.set(-1.3, eaveH + 0.95, -hw - 0.73);
       wg.add(egAtticGlass);
 
       // Vertical rainwater downpipes on the North-East and North-West corners

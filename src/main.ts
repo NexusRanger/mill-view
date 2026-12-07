@@ -485,7 +485,7 @@ async function init() {
       title: 'South Entrance',
       subtitle: 'A46 Southern Access · Dunkirk Mills',
       description:
-        'Southern driveway entrance off the A46, leading past the Mill Pond toward Coopers and Middlemoor Mills. Turn left for Nailsworth and Bath.',
+        'Southern driveway entrance off the A46, leading past the Mill Pond toward Coopers and Middlemoor Mills. Turn left for Nailsworth (~1 mile) and Bath, or right for Stroud (~3 miles).',
       x: -39.6,
       y: 4.5,
       z: -11.1,
@@ -496,7 +496,7 @@ async function init() {
       title: 'North Entrance',
       subtitle: 'A46 Northern Access · Dunkirk Mills',
       description:
-        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park. Turn right for Stroud and M5.',
+        'Northern driveway entrance off the A46 leading down past the tennis court to the Visitor Car Park. Turn right for Stroud (~3 miles) and M5, or left for Nailsworth (~1 mile).',
       x: -101.6,
       y: 4.5,
       z: -119.2,

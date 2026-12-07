@@ -711,43 +711,18 @@ export function createUI(
     const currentScriptSrc =
       document.querySelector('script[type="module"][src*="assets/index-"]')?.getAttribute('src') || '';
 
-    let updateToastShown = false;
-    const updateToast = document.createElement('div');
-    updateToast.className = 'now-fs-toast glass';
-    updateToast.innerHTML = `
-      <span>Update available — includes Cast guide &amp; latest 3D updates</span>
-      <button type="button" class="now-fs-go">Update</button>
-      <button type="button" class="now-fs-close" aria-label="Dismiss">×</button>
-    `;
-    root.appendChild(updateToast);
-    let updateToastTimer: number | null = null;
-    const hideUpdateToast = () => {
-      updateToast.classList.remove('visible');
-      if (updateToastTimer !== null) {
-        window.clearTimeout(updateToastTimer);
-        updateToastTimer = null;
-      }
-    };
     const triggerReload = () => {
       const u = new URL(window.location.href);
       u.searchParams.set('_r', String(Date.now()));
       window.location.replace(u.toString());
     };
-    updateToast.querySelector('.now-fs-go')?.addEventListener('click', triggerReload);
-    updateToast.querySelector('.now-fs-close')?.addEventListener('click', hideUpdateToast);
 
     const setUpdateAvailable = (available: boolean) => {
       refreshBtn.classList.toggle('update-available', available);
       refreshBtn.title = available
-        ? 'Update available (includes Cast guide) · Click to reload latest 3D view'
+        ? 'Update available · Click to reload latest 3D view'
         : 'Up to date · Click to refresh';
       refreshLabel.textContent = available ? 'Update' : 'Refresh';
-      if (available && !updateToastShown) {
-        updateToastShown = true;
-        updateToast.classList.add('visible');
-        if (updateToastTimer !== null) window.clearTimeout(updateToastTimer);
-        updateToastTimer = window.setTimeout(hideUpdateToast, 8000);
-      }
     };
 
     const checkForUpdates = async () => {

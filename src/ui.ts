@@ -40,6 +40,7 @@ export interface UIController {
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
   setChristmasActive: (active: boolean) => void;
   setChristmasAvailable: (available: boolean) => void;
+  setNightFactor: (nightFactor: number) => void;
   hideHint: () => void;
   setLoadingProgress: (pct: number, msg?: string) => void;
   hideLoading: () => void;
@@ -134,6 +135,36 @@ export function createUI(
     hour12: false,
   });
   let lastClockStr = '';
+  let currentNightFactor = 0;
+  type ClockTier = 'default' | 'cold' | 'cool' | 'mild' | 'warm';
+  let currentClockTier: ClockTier = 'default';
+
+  const CLOCK_PALETTE: Record<ClockTier, { day: [number, number, number]; night: [number, number, number] }> = {
+    default: { day: [140, 230, 255], night: [102, 158, 178] },
+    cold: { day: [154, 234, 255], night: [108, 162, 184] },
+    cool: { day: [130, 240, 203], night: [94, 168, 142] },
+    mild: { day: [255, 212, 125], night: [178, 148, 92] },
+    warm: { day: [255, 156, 107], night: [172, 112, 84] },
+  };
+
+  const applyClockColors = () => {
+    const t = Math.max(0, Math.min(1, currentNightFactor));
+    const { day, night } = CLOCK_PALETTE[currentClockTier];
+    const r = Math.round(day[0] + (night[0] - day[0]) * t);
+    const g = Math.round(day[1] + (night[1] - day[1]) * t);
+    const b = Math.round(day[2] + (night[2] - day[2]) * t);
+    const innerAlpha = (0.68 - 0.34 * t).toFixed(2);
+    const outerAlpha = (0.38 - 0.20 * t).toFixed(2);
+    const haloAlpha = (0.22 - 0.09 * t).toFixed(2);
+    const opacity = (0.98 - 0.20 * t).toFixed(2);
+    clockViewOverlay.style.setProperty('--clock-fg', `rgb(${r}, ${g}, ${b})`);
+    clockViewOverlay.style.setProperty('--clock-glow-inner', `rgba(${r}, ${g}, ${b}, ${innerAlpha})`);
+    clockViewOverlay.style.setProperty('--clock-glow-outer', `rgba(${r}, ${g}, ${b}, ${outerAlpha})`);
+    clockViewOverlay.style.setProperty('--crt-glow', `rgba(${r}, ${g}, ${b}, ${haloAlpha})`);
+    clockViewOverlay.style.setProperty('--clock-opacity', opacity);
+  };
+  applyClockColors();
+
   const updateClockDigits = () => {
     const formatted = ukTimeFormatter.format(new Date());
     if (formatted !== lastClockStr) {
@@ -636,26 +667,19 @@ export function createUI(
     if (tempVal !== undefined && Number.isFinite(tempVal)) {
       const roundedTemp = Math.round(tempVal);
       clockTempEl.textContent = `${roundedTemp}°C`;
-      const tier =
+      currentClockTier =
         roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
-      clockTempEl.dataset.tier = tier;
-      clockTimeEl.dataset.tier = tier;
-      clockWindEl.dataset.tier = tier;
-      clockOutlookEl.dataset.tier = tier;
-      clockWeatherEl.dataset.tier = tier;
       const windMph = Math.round(weather.windSpeedKmh * 0.621371);
       clockWindEl.textContent = `${windMph} mph`;
       clockOutlookEl.textContent = weather.outlook ?? '';
       clockOutlookEl.style.display = weather.outlook ? '' : 'none';
       clockWeatherEl.style.display = '';
     } else {
-      delete clockTimeEl.dataset.tier;
-      delete clockWindEl.dataset.tier;
-      delete clockOutlookEl.dataset.tier;
-      delete clockWeatherEl.dataset.tier;
+      currentClockTier = 'default';
       clockOutlookEl.textContent = '';
       clockWeatherEl.style.display = 'none';
     }
+    applyClockColors();
     updateClockDigits();
     if (statusText !== undefined) {
       liveStatus.textContent = statusText;
@@ -1172,6 +1196,10 @@ export function createUI(
     },
     setChristmasAvailable: (available: boolean) => {
       christmasBtn.style.display = available ? '' : 'none';
+    },
+    setNightFactor: (nightFactor: number) => {
+      currentNightFactor = nightFactor;
+      applyClockColors();
     },
     hideHint: () => {
       hintEl.classList.add('fade');

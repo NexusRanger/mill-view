@@ -377,12 +377,15 @@ async function init() {
   terrain.setWetness(rainWetness);
   landscape.setWetness(rainWetness);
 
+  let lastNightFactor = 0;
+  let uiForNight: { setNightFactor: (nightFactor: number) => void } | null = null;
   const applyAtmosphere = (): number => {
     const { windowGlow, nightFactor, fogColor, fogDensity } = lighting.setAtmosphere(
       currentHour,
       currentSeason,
       currentWeather
     );
+    lastNightFactor = nightFactor;
     lastWindowGlow = windowGlow;
     const dayEnv = currentWeather.isSunny ? 0.24 : 0.52;
     scene.environmentIntensity = THREE.MathUtils.lerp(dayEnv, 0.16, nightFactor);
@@ -400,6 +403,7 @@ async function init() {
       currentWeather.fogBoost
     );
     renderer.shadowMap.needsUpdate = true;
+    uiForNight?.setNightFactor(nightFactor);
     return nightFactor;
   };
   applyAtmosphere();
@@ -1032,6 +1036,8 @@ async function init() {
     }
   );
   uiRef = ui;
+  uiForNight = ui;
+  ui.setNightFactor(lastNightFactor);
 
   // Default Christmas mode 24 – 28 Dec (or when previewing with ?xmas=1)
   if (!isCastTv && (xmasPreview || isChristmasDefaultOn())) {

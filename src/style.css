@@ -983,18 +983,19 @@ body.clock-view .now-fs-toast {
   letter-spacing: -0.02em;
 }
 
-.clock-view-wind {
+.clock-view-wind,
+.clock-view-outlook {
   font-size: clamp(2.0rem, 5.1vw, 3.5rem);
   font-weight: 600;
   line-height: 1.15;
+}
+
+.clock-view-wind {
   margin-top: 8px;
 }
 
 .clock-view-outlook {
-  font-size: clamp(1.2rem, 2.9vw, 2.0rem);
-  font-weight: 500;
-  line-height: 1.2;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .clock-view-time {

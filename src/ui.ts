@@ -136,8 +136,8 @@ export function createUI(
   });
   let lastClockStr = '';
   let currentNightFactor = 0;
-  const CLOCK_WEATHER_PALETTE = { day: [155, 180, 204], night: [104, 124, 145] } as const; // Muted Steel-Slate (3)
-  const CLOCK_TIME_PALETTE = { day: [155, 180, 204], night: [104, 124, 145] } as const; // Muted Steel-Slate (3)
+  const CLOCK_WEATHER_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
+  const CLOCK_TIME_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
 
   const setColorVars = (
     el: HTMLElement,

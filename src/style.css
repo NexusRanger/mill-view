@@ -898,10 +898,10 @@ body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
   z-index: 28;
   display: none;
   pointer-events: none;
-  --clock-fg: rgb(155, 180, 204);
-  --clock-glow-inner: rgba(155, 180, 204, 0.42);
-  --clock-glow-outer: rgba(155, 180, 204, 0.24);
-  --crt-glow: rgba(155, 180, 204, 0.16);
+  --clock-fg: rgb(232, 219, 192);
+  --clock-glow-inner: rgba(232, 219, 192, 0.42);
+  --clock-glow-outer: rgba(232, 219, 192, 0.24);
+  --crt-glow: rgba(232, 219, 192, 0.16);
   --clock-opacity: 0.94;
 }
 
@@ -960,12 +960,13 @@ body.clock-view .now-fs-toast {
   color: var(--clock-fg);
   opacity: var(--clock-opacity);
   text-shadow:
-    -1px -1px 2px rgba(0, 0, 0, 0.88),
-    1px -1px 2px rgba(0, 0, 0, 0.88),
-    -1px 1px 2px rgba(0, 0, 0, 0.88),
-    1px 1px 2px rgba(0, 0, 0, 0.88),
-    0 0 6px rgba(0, 0, 0, 0.92),
-    0 2px 14px rgba(0, 0, 0, 0.85),
+    -2px -2px 3px rgba(0, 0, 0, 0.95),
+    2px -2px 3px rgba(0, 0, 0, 0.95),
+    -2px 2px 3px rgba(0, 0, 0, 0.95),
+    2px 2px 3px rgba(0, 0, 0, 0.95),
+    0 0 10px rgba(0, 0, 0, 0.96),
+    0 4px 20px rgba(0, 0, 0, 0.94),
+    0 6px 28px rgba(0, 0, 0, 0.78),
     0 0 12px var(--clock-glow-inner),
     0 0 28px var(--clock-glow-outer);
 }

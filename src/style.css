@@ -970,6 +970,7 @@ body.clock-view .now-fs-toast {
 
 .clock-view-temp,
 .clock-view-wind,
+.clock-view-outlook,
 .clock-view-time {
   font-variant-numeric: tabular-nums;
   color: #78b8cf;
@@ -990,6 +991,7 @@ body.clock-view .now-fs-toast {
 
 .clock-view-temp[data-tier='cold'],
 .clock-view-wind[data-tier='cold'],
+.clock-view-outlook[data-tier='cold'],
 .clock-view-time[data-tier='cold'] {
   color: #7dc0d9;
   text-shadow:
@@ -1000,6 +1002,7 @@ body.clock-view .now-fs-toast {
 
 .clock-view-temp[data-tier='cool'],
 .clock-view-wind[data-tier='cool'],
+.clock-view-outlook[data-tier='cool'],
 .clock-view-time[data-tier='cool'] {
   color: #6ec4a6;
   text-shadow:
@@ -1010,6 +1013,7 @@ body.clock-view .now-fs-toast {
 
 .clock-view-temp[data-tier='mild'],
 .clock-view-wind[data-tier='mild'],
+.clock-view-outlook[data-tier='mild'],
 .clock-view-time[data-tier='mild'] {
   color: #d4b16a;
   text-shadow:
@@ -1020,6 +1024,7 @@ body.clock-view .now-fs-toast {
 
 .clock-view-temp[data-tier='warm'],
 .clock-view-wind[data-tier='warm'],
+.clock-view-outlook[data-tier='warm'],
 .clock-view-time[data-tier='warm'] {
   color: #cf8663;
   text-shadow:
@@ -1033,6 +1038,14 @@ body.clock-view .now-fs-toast {
   font-weight: 600;
   line-height: 1.15;
   margin-top: 8px;
+}
+
+.clock-view-outlook {
+  font-size: clamp(1.2rem, 2.9vw, 2.0rem);
+  font-weight: 500;
+  line-height: 1.2;
+  margin-top: 4px;
+  opacity: 0.85;
 }
 
 .clock-view-time {

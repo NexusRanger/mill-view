@@ -115,6 +115,7 @@ export function createUI(
     <div class="clock-view-weather">
       <div class="clock-view-temp" id="clock-view-temp">--°C</div>
       <div class="clock-view-wind" id="clock-view-wind">-- mph</div>
+      <div class="clock-view-outlook" id="clock-view-outlook"></div>
     </div>
     <div class="clock-view-time" id="clock-view-time">--:--</div>
   `;
@@ -122,6 +123,7 @@ export function createUI(
   const clockWeatherEl = clockViewOverlay.querySelector('.clock-view-weather') as HTMLElement;
   const clockTempEl = clockViewOverlay.querySelector('#clock-view-temp') as HTMLElement;
   const clockWindEl = clockViewOverlay.querySelector('#clock-view-wind') as HTMLElement;
+  const clockOutlookEl = clockViewOverlay.querySelector('#clock-view-outlook') as HTMLElement;
   const clockTimeEl = clockViewOverlay.querySelector('#clock-view-time') as HTMLElement;
   clockWeatherEl.style.display = 'none';
 
@@ -639,14 +641,19 @@ export function createUI(
       clockTempEl.dataset.tier = tier;
       clockTimeEl.dataset.tier = tier;
       clockWindEl.dataset.tier = tier;
+      clockOutlookEl.dataset.tier = tier;
       clockWeatherEl.dataset.tier = tier;
       const windMph = Math.round(weather.windSpeedKmh * 0.621371);
       clockWindEl.textContent = `${windMph} mph`;
+      clockOutlookEl.textContent = weather.outlook ?? '';
+      clockOutlookEl.style.display = weather.outlook ? '' : 'none';
       clockWeatherEl.style.display = '';
     } else {
       delete clockTimeEl.dataset.tier;
       delete clockWindEl.dataset.tier;
+      delete clockOutlookEl.dataset.tier;
       delete clockWeatherEl.dataset.tier;
+      clockOutlookEl.textContent = '';
       clockWeatherEl.style.display = 'none';
     }
     updateClockDigits();

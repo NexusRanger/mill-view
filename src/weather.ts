@@ -200,6 +200,66 @@ function mapWmoCode(
 }
 
 let lastKnownTempC: number | undefined;
+let lastKnownOutlook: string | undefined;
+
+function buildDayOutlook(
+  isRainingNow: boolean,
+  isSnowNow: boolean,
+  cloudCover: number,
+  hourly: { time?: string[]; precipitation?: number[]; precipitation_probability?: number[]; weather_code?: number[] } | undefined,
+  currentIso: string | undefined
+): string {
+  const times = hourly?.time;
+  const precips = hourly?.precipitation;
+  const probs = hourly?.precipitation_probability;
+  const codes = hourly?.weather_code;
+  if (!Array.isArray(times) || times.length === 0) {
+    return isSnowNow ? 'Snowy conditions' : isRainingNow ? 'Rainy conditions' : cloudCover < 0.35 ? 'Dry & bright' : 'Dry now';
+  }
+
+  const curPrefix = typeof currentIso === 'string' ? currentIso.slice(0, 13) : '';
+  let startIdx = curPrefix ? times.findIndex((t) => t.startsWith(curPrefix)) : -1;
+  if (startIdx < 0) startIdx = 0;
+
+  const horizon = 7; // next ~6-7 hours
+  let wetHours = 0;
+  let snowHours = 0;
+  let firstWetOffset = -1;
+  let sunnyHours = 0;
+
+  for (let i = 1; i <= horizon && startIdx + i < times.length; i++) {
+    const idx = startIdx + i;
+    const p = Number(precips?.[idx] ?? 0);
+    const pr = Number(probs?.[idx] ?? 0);
+    const c = Number(codes?.[idx] ?? 1);
+    const isSnowCode = (c >= 71 && c <= 77) || c === 85 || c === 86;
+    const isRainCode = (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+    const isWet = p >= 0.15 || pr >= 55 || isRainCode || isSnowCode;
+    if (isSnowCode) snowHours++;
+    if (isWet) {
+      wetHours++;
+      if (firstWetOffset < 0) firstWetOffset = i;
+    } else if (c <= 1) {
+      sunnyHours++;
+    }
+  }
+
+  if (isSnowNow || snowHours >= 2) {
+    return wetHours <= 2 ? 'Snow, clearing later' : 'Wintry / snow ahead';
+  }
+  if (isRainingNow) {
+    if (wetHours <= 2) return 'Rain, dry soon';
+    if (wetHours >= 5) return 'Wet day ahead';
+    return 'Showery for a while';
+  }
+  if (wetHours === 0) {
+    return sunnyHours >= 3 || cloudCover < 0.35 ? 'Dry & bright' : 'Dry for hours';
+  }
+  if (firstWetOffset >= 1 && firstWetOffset <= 2) {
+    return wetHours >= 4 ? 'Rain soon, wet spell' : 'Rain arriving soon';
+  }
+  return wetHours >= 4 ? 'Dry now, wet later' : 'Dry now, rain later';
+}
 
 export async function fetchLiveWeatherAtDunkirk(): Promise<{
   weather: WeatherState;
@@ -211,6 +271,7 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
   const url =
     'https://api.open-meteo.com/v1/forecast?latitude=51.7032&longitude=-2.2259' +
     '&current=temperature_2m,relative_humidity_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m' +
+    '&hourly=precipitation,precipitation_probability,weather_code&forecast_days=2' +
     '&timezone=Europe%2FLondon';
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -235,6 +296,14 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
       const mapped = mapWmoCode(code, cloudPct, rainMm, snowCm);
       const humFog = humidity >= 92 ? 0.12 : 0;
       const windMph = Math.round(windKmh * 0.621371);
+      const outlook = buildDayOutlook(
+        mapped.precipIntensity > 0.05 && !mapped.isSnow,
+        mapped.isSnow,
+        cloudPct / 100,
+        data.hourly,
+        cur.time
+      );
+      lastKnownOutlook = outlook;
 
       return {
         hour,
@@ -248,6 +317,7 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
           isSnow: mapped.isSnow,
           fogBoost: Math.min(1, mapped.fogBoost + humFog),
           tempC,
+          outlook,
           label: `${mapped.desc} · ${tempC.toFixed(1)}°C · ${windMph} mph`,
           isLiveNow: true,
         },
@@ -307,6 +377,7 @@ export async function fetchLiveWeatherAtDunkirk(): Promise<{
       isSnow: false,
       fogBoost: 0.2,
       tempC: lastKnownTempC,
+      outlook: lastKnownOutlook,
       label:
         lastKnownTempC !== undefined
           ? `Live clock · ${lastKnownTempC.toFixed(1)}°C`

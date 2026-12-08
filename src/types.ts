@@ -19,6 +19,7 @@ export interface WeatherState {
   isSunny?: boolean;
   fogBoost: number; // 0..1
   tempC?: number;
+  outlook?: string;
   label: string;
   isLiveNow: boolean;
 }

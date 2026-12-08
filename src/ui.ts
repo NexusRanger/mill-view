@@ -118,14 +118,19 @@ export function createUI(
       <div class="clock-view-outlook" id="clock-view-outlook"></div>
       <div class="clock-view-wind" id="clock-view-wind">-- mph</div>
     </div>
-    <div class="clock-view-time" id="clock-view-time">--:--</div>
+    <div class="clock-view-clock">
+      <div class="clock-view-time" id="clock-view-time">--:--</div>
+      <div class="clock-view-date" id="clock-view-date"></div>
+    </div>
   `;
   root.appendChild(clockViewOverlay);
   const clockWeatherEl = clockViewOverlay.querySelector('.clock-view-weather') as HTMLElement;
   const clockTempEl = clockViewOverlay.querySelector('#clock-view-temp') as HTMLElement;
   const clockWindEl = clockViewOverlay.querySelector('#clock-view-wind') as HTMLElement;
   const clockOutlookEl = clockViewOverlay.querySelector('#clock-view-outlook') as HTMLElement;
+  const clockClockEl = clockViewOverlay.querySelector('.clock-view-clock') as HTMLElement;
   const clockTimeEl = clockViewOverlay.querySelector('#clock-view-time') as HTMLElement;
+  const clockDateEl = clockViewOverlay.querySelector('#clock-view-date') as HTMLElement;
   clockWeatherEl.style.display = 'none';
 
   const ukTimeFormatter = new Intl.DateTimeFormat('en-GB', {
@@ -133,6 +138,12 @@ export function createUI(
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+  });
+  const ukDateFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
   });
   let lastClockStr = '';
   let currentNightFactor = 0;
@@ -162,15 +173,22 @@ export function createUI(
   const applyClockColors = () => {
     const t = Math.max(0, Math.min(1, currentNightFactor));
     setColorVars(clockWeatherEl, CLOCK_WEATHER_PALETTE.day, CLOCK_WEATHER_PALETTE.night, t);
-    setColorVars(clockTimeEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t);
+    setColorVars(clockClockEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t);
   };
   applyClockColors();
 
+  let lastDateStr = '';
   const updateClockDigits = () => {
-    const formatted = ukTimeFormatter.format(new Date());
+    const now = new Date();
+    const formatted = ukTimeFormatter.format(now);
     if (formatted !== lastClockStr) {
       lastClockStr = formatted;
       clockTimeEl.textContent = formatted;
+    }
+    const dateFormatted = ukDateFormatter.format(now);
+    if (dateFormatted !== lastDateStr) {
+      lastDateStr = dateFormatted;
+      clockDateEl.textContent = dateFormatted;
     }
   };
   let clockTickTimer: number | null = null;

@@ -1005,6 +1005,12 @@ body.clock-view .now-fs-toast {
   user-select: none;
 }
 
+@media (orientation: portrait) {
+  .clock-view-weather {
+    display: none !important;
+  }
+}
+
 body.cast-tv-mode .title-card,
 body.cast-tv-mode .controls-panel,
 body.cast-tv-mode .preset-bar,

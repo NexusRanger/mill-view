@@ -140,9 +140,9 @@ export function createUI(
   let currentClockTier: ClockTier = 'default';
 
   const CLOCK_PALETTE: Record<ClockTier, { day: [number, number, number]; night: [number, number, number] }> = {
-    default: { day: [140, 230, 255], night: [102, 158, 178] },
-    cold: { day: [154, 234, 255], night: [108, 162, 184] },
-    cool: { day: [130, 240, 203], night: [94, 168, 142] },
+    default: { day: [105, 185, 255], night: [72, 126, 184] },
+    cold: { day: [125, 200, 255], night: [82, 136, 192] },
+    cool: { day: [105, 185, 255], night: [72, 126, 184] },
     mild: { day: [255, 212, 125], night: [178, 148, 92] },
     warm: { day: [255, 156, 107], night: [172, 112, 84] },
   };

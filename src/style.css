@@ -898,10 +898,10 @@ body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
   z-index: 28;
   display: none;
   pointer-events: none;
-  --clock-fg: rgb(230, 223, 211);
-  --clock-glow-inner: rgba(230, 223, 211, 0.42);
-  --clock-glow-outer: rgba(230, 223, 211, 0.24);
-  --crt-glow: rgba(230, 223, 211, 0.16);
+  --clock-fg: rgb(155, 180, 204);
+  --clock-glow-inner: rgba(155, 180, 204, 0.42);
+  --clock-glow-outer: rgba(155, 180, 204, 0.24);
+  --crt-glow: rgba(155, 180, 204, 0.16);
   --clock-opacity: 0.94;
 }
 

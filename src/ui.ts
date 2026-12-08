@@ -115,8 +115,8 @@ export function createUI(
   clockViewOverlay.innerHTML = `
     <div class="clock-view-weather">
       <div class="clock-view-temp" id="clock-view-temp">--°C</div>
-      <div class="clock-view-wind" id="clock-view-wind">-- mph</div>
       <div class="clock-view-outlook" id="clock-view-outlook"></div>
+      <div class="clock-view-wind" id="clock-view-wind">-- mph</div>
     </div>
     <div class="clock-view-time" id="clock-view-time">--:--</div>
   `;

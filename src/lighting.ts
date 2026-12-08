@@ -300,17 +300,17 @@ export function buildLighting(scene: THREE.Scene, castMode = false): LightingRig
     skyUniforms.uSunColor.value.copy(sunLight.color);
     skyUniforms.uSunGlow.value = 0.35 + goldenFactor * 0.85 + sunnyBoost * 0.45;
 
-    const cloudAtten = 1.0 - weather.cloudCover * 0.62;
+    const cloudAtten = 1.0 - weather.cloudCover * 0.48;
     const dayIntensity = (0.18 + dayFactor * (2.22 + sunnyBoost * 1.15)) * cloudAtten;
     const nightIntensity = 0.30 * (1.0 - weather.cloudCover * 0.30);
     sunLight.intensity = THREE.MathUtils.lerp(dayIntensity, nightIntensity, nightFactor);
     sunLight.castShadow =
-      Boolean(weather.isSunny) || (weather.cloudCover <= 0.45 && nightFactor <= 0.65);
+      Boolean(weather.isSunny) || (weather.cloudCover <= 0.88 && nightFactor <= 0.65);
 
     hemiLight.color.setHex(0xbcd6f0).lerp(new THREE.Color(0x2b3e5e), nightFactor);
     hemiLight.groundColor.setHex(0x4c5840).lerp(new THREE.Color(0x141d17), nightFactor);
     hemiLight.intensity =
-      (0.22 + dayFactor * 0.54 + weather.cloudCover * 0.12) *
+      (0.22 + dayFactor * 0.50 + weather.cloudCover * 0.06) *
       (1.0 - nightFactor * 0.62) *
       (1.0 - sunnyBoost * 0.44);
 

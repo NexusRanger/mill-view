@@ -136,32 +136,33 @@ export function createUI(
   });
   let lastClockStr = '';
   let currentNightFactor = 0;
-  type ClockTier = 'default' | 'cold' | 'cool' | 'mild' | 'warm';
-  let currentClockTier: ClockTier = 'default';
+  const CLOCK_WEATHER_PALETTE = { day: [230, 223, 211], night: [168, 157, 138] } as const; // Warm Ivory (1)
+  const CLOCK_TIME_PALETTE = { day: [217, 179, 114], night: [158, 123, 68] } as const; // Soft Vintage Amber (2)
 
-  const CLOCK_PALETTE: Record<ClockTier, { day: [number, number, number]; night: [number, number, number] }> = {
-    default: { day: [105, 185, 255], night: [72, 126, 184] },
-    cold: { day: [125, 200, 255], night: [82, 136, 192] },
-    cool: { day: [105, 185, 255], night: [72, 126, 184] },
-    mild: { day: [255, 212, 125], night: [178, 148, 92] },
-    warm: { day: [255, 156, 107], night: [172, 112, 84] },
+  const setColorVars = (
+    el: HTMLElement,
+    day: readonly [number, number, number],
+    night: readonly [number, number, number],
+    t: number
+  ) => {
+    const r = Math.round(day[0] + (night[0] - day[0]) * t);
+    const g = Math.round(day[1] + (night[1] - day[1]) * t);
+    const b = Math.round(day[2] + (night[2] - day[2]) * t);
+    const innerAlpha = (0.42 - 0.22 * t).toFixed(2);
+    const outerAlpha = (0.24 - 0.12 * t).toFixed(2);
+    const haloAlpha = (0.16 - 0.08 * t).toFixed(2);
+    const opacity = (0.94 - 0.18 * t).toFixed(2);
+    el.style.setProperty('--clock-fg', `rgb(${r}, ${g}, ${b})`);
+    el.style.setProperty('--clock-glow-inner', `rgba(${r}, ${g}, ${b}, ${innerAlpha})`);
+    el.style.setProperty('--clock-glow-outer', `rgba(${r}, ${g}, ${b}, ${outerAlpha})`);
+    el.style.setProperty('--crt-glow', `rgba(${r}, ${g}, ${b}, ${haloAlpha})`);
+    el.style.setProperty('--clock-opacity', opacity);
   };
 
   const applyClockColors = () => {
     const t = Math.max(0, Math.min(1, currentNightFactor));
-    const { day, night } = CLOCK_PALETTE[currentClockTier];
-    const r = Math.round(day[0] + (night[0] - day[0]) * t);
-    const g = Math.round(day[1] + (night[1] - day[1]) * t);
-    const b = Math.round(day[2] + (night[2] - day[2]) * t);
-    const innerAlpha = (0.68 - 0.34 * t).toFixed(2);
-    const outerAlpha = (0.38 - 0.20 * t).toFixed(2);
-    const haloAlpha = (0.22 - 0.09 * t).toFixed(2);
-    const opacity = (0.98 - 0.20 * t).toFixed(2);
-    clockViewOverlay.style.setProperty('--clock-fg', `rgb(${r}, ${g}, ${b})`);
-    clockViewOverlay.style.setProperty('--clock-glow-inner', `rgba(${r}, ${g}, ${b}, ${innerAlpha})`);
-    clockViewOverlay.style.setProperty('--clock-glow-outer', `rgba(${r}, ${g}, ${b}, ${outerAlpha})`);
-    clockViewOverlay.style.setProperty('--crt-glow', `rgba(${r}, ${g}, ${b}, ${haloAlpha})`);
-    clockViewOverlay.style.setProperty('--clock-opacity', opacity);
+    setColorVars(clockWeatherEl, CLOCK_WEATHER_PALETTE.day, CLOCK_WEATHER_PALETTE.night, t);
+    setColorVars(clockTimeEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t);
   };
   applyClockColors();
 
@@ -667,15 +668,12 @@ export function createUI(
     if (tempVal !== undefined && Number.isFinite(tempVal)) {
       const roundedTemp = Math.round(tempVal);
       clockTempEl.textContent = `${roundedTemp}°C`;
-      currentClockTier =
-        roundedTemp <= 4 ? 'cold' : roundedTemp <= 11 ? 'cool' : roundedTemp <= 18 ? 'mild' : 'warm';
       const windMph = Math.round(weather.windSpeedKmh * 0.621371);
       clockWindEl.textContent = `${windMph} mph`;
       clockOutlookEl.textContent = weather.outlook ?? '';
       clockOutlookEl.style.display = weather.outlook ? '' : 'none';
       clockWeatherEl.style.display = '';
     } else {
-      currentClockTier = 'default';
       clockOutlookEl.textContent = '';
       clockWeatherEl.style.display = 'none';
     }

@@ -150,19 +150,37 @@ export function createUI(
   const CLOCK_WEATHER_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
   const CLOCK_TIME_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
 
+  const smoothstep01 = (a: number, b: number, x: number) => {
+    const u = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return u * u * (3 - 2 * u);
+  };
+
+  const getSleepDimFactor = (hhmm: string): number => {
+    const [hh, mm] = hhmm.split(':').map(Number);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
+    const h = hh + mm / 60;
+    if (h >= 22.5 && h < 23.0) return smoothstep01(22.5, 23.0, h);
+    if (h >= 23.0 || h < 6.0) return 1;
+    if (h >= 6.0 && h < 6.5) return 1 - smoothstep01(6.0, 6.5, h);
+    return 0;
+  };
+
   const setColorVars = (
     el: HTMLElement,
     day: readonly [number, number, number],
     night: readonly [number, number, number],
-    t: number
+    t: number,
+    sleepDim: number
   ) => {
-    const r = Math.round(day[0] + (night[0] - day[0]) * t);
-    const g = Math.round(day[1] + (night[1] - day[1]) * t);
-    const b = Math.round(day[2] + (night[2] - day[2]) * t);
-    const innerAlpha = (0.42 - 0.22 * t).toFixed(2);
-    const outerAlpha = (0.24 - 0.12 * t).toFixed(2);
-    const haloAlpha = (0.16 - 0.08 * t).toFixed(2);
-    const opacity = (0.94 - 0.18 * t).toFixed(2);
+    const lumMult = 1 - 0.14 * sleepDim;
+    const r = Math.round((day[0] + (night[0] - day[0]) * t) * lumMult);
+    const g = Math.round((day[1] + (night[1] - day[1]) * t) * lumMult);
+    const b = Math.round((day[2] + (night[2] - day[2]) * t) * lumMult);
+    const glowMult = 1 - 0.25 * sleepDim;
+    const innerAlpha = ((0.42 - 0.22 * t) * glowMult).toFixed(2);
+    const outerAlpha = ((0.24 - 0.12 * t) * glowMult).toFixed(2);
+    const haloAlpha = ((0.16 - 0.08 * t) * glowMult).toFixed(2);
+    const opacity = (0.94 - 0.18 * t - 0.12 * sleepDim).toFixed(2);
     el.style.setProperty('--clock-fg', `rgb(${r}, ${g}, ${b})`);
     el.style.setProperty('--clock-glow-inner', `rgba(${r}, ${g}, ${b}, ${innerAlpha})`);
     el.style.setProperty('--clock-glow-outer', `rgba(${r}, ${g}, ${b}, ${outerAlpha})`);
@@ -172,8 +190,9 @@ export function createUI(
 
   const applyClockColors = () => {
     const t = Math.max(0, Math.min(1, currentNightFactor));
-    setColorVars(clockWeatherEl, CLOCK_WEATHER_PALETTE.day, CLOCK_WEATHER_PALETTE.night, t);
-    setColorVars(clockClockEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t);
+    const sleepDim = getSleepDimFactor(lastClockStr || ukTimeFormatter.format(new Date()));
+    setColorVars(clockWeatherEl, CLOCK_WEATHER_PALETTE.day, CLOCK_WEATHER_PALETTE.night, t, sleepDim);
+    setColorVars(clockClockEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t, sleepDim);
   };
   applyClockColors();
 
@@ -184,6 +203,7 @@ export function createUI(
     if (formatted !== lastClockStr) {
       lastClockStr = formatted;
       clockTimeEl.textContent = formatted;
+      applyClockColors();
     }
     const dateFormatted = ukDateFormatter.format(now);
     if (dateFormatted !== lastDateStr) {

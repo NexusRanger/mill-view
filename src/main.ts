@@ -1189,8 +1189,13 @@ async function init() {
 
   let lastCastRenderMs = 0;
   let shadowAccum = 0;
+  let rafId: number | null = null;
   const animate = (nowMs = 0) => {
-    requestAnimationFrame(animate);
+    if (document.visibilityState === 'hidden') {
+      rafId = null;
+      return;
+    }
+    rafId = requestAnimationFrame(animate);
     syncRendererSize();
     if (castPerfMode && nowMs - lastCastRenderMs < 32) return;
     lastCastRenderMs = nowMs;
@@ -1382,7 +1387,23 @@ async function init() {
     ui.updatePoiPositions(camera);
   };
 
-  animate();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    } else {
+      clock.getDelta();
+      if (rafId === null) {
+        rafId = requestAnimationFrame(animate);
+      }
+    }
+  });
+
+  if (document.visibilityState !== 'hidden') {
+    animate();
+  }
 
   // Keep "Now (Live)" synced with UK clock every minute & live weather every 5 minutes
   let liveRefreshCount = 0;

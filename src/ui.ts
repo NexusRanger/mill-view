@@ -1195,40 +1195,61 @@ export function createUI(
     const cx = cur.left + cur.width * 0.5;
     const cy = cur.top + cur.height * 0.5;
 
+    const findBest = (requireSameRow: boolean): HTMLElement | null => {
+      let candidate: HTMLElement | null = null;
+      let bestScore = Infinity;
+      for (const el of focusables) {
+        if (el === active) continue;
+        const r = el.getBoundingClientRect();
+        const tx = r.left + r.width * 0.5;
+        const ty = r.top + r.height * 0.5;
+
+        let dPrimary = 0;
+        let dPerp = 0;
+        if (dir === 'ArrowRight') {
+          if (tx <= cx + 2) continue;
+          const sameRow = r.bottom > cur.top + 2 && r.top < cur.bottom - 2;
+          if (requireSameRow && !sameRow) continue;
+          dPrimary = tx - cx;
+          dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
+        } else if (dir === 'ArrowLeft') {
+          if (tx >= cx - 2) continue;
+          const sameRow = r.bottom > cur.top + 2 && r.top < cur.bottom - 2;
+          if (requireSameRow && !sameRow) continue;
+          dPrimary = cx - tx;
+          dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
+        } else if (dir === 'ArrowDown') {
+          if (ty <= cy + 2) continue;
+          dPrimary = ty - cy;
+          dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
+        } else {
+          if (ty >= cy - 2) continue;
+          dPrimary = cy - ty;
+          dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
+        }
+
+        const perpWeight = dir === 'ArrowLeft' || dir === 'ArrowRight' ? 5 : 4;
+        const score = dPrimary + dPerp * perpWeight;
+        if (score < bestScore) {
+          bestScore = score;
+          candidate = el;
+        }
+      }
+      return candidate;
+    };
+
     let best: HTMLElement | null = null;
-    let bestScore = Infinity;
-
-    for (const el of focusables) {
-      if (el === active) continue;
-      const r = el.getBoundingClientRect();
-      const tx = r.left + r.width * 0.5;
-      const ty = r.top + r.height * 0.5;
-
-      let dPrimary = 0;
-      let dPerp = 0;
-      if (dir === 'ArrowRight') {
-        if (tx <= cx + 2) continue;
-        dPrimary = tx - cx;
-        dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
-      } else if (dir === 'ArrowLeft') {
-        if (tx >= cx - 2) continue;
-        dPrimary = cx - tx;
-        dPerp = r.bottom < cur.top ? cur.top - r.bottom : r.top > cur.bottom ? r.top - cur.bottom : 0;
-      } else if (dir === 'ArrowDown') {
-        if (ty <= cy + 2) continue;
-        dPrimary = ty - cy;
-        dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
-      } else {
-        if (ty >= cy - 2) continue;
-        dPrimary = cy - ty;
-        dPerp = r.right < cur.left ? cur.left - r.right : r.left > cur.right ? r.left - cur.right : 0;
+    if (dir === 'ArrowLeft' || dir === 'ArrowRight') {
+      best = findBest(true);
+      // Only fall back across rows if leaving the panel horizontally (e.g. Left from panel to Fullscreen)
+      if (!best && (dir === 'ArrowLeft' || !active.closest('.controls-panel'))) {
+        const fallback = findBest(false);
+        if (fallback && !(fallback.closest('.controls-panel') && active.closest('.controls-panel'))) {
+          best = fallback;
+        }
       }
-
-      const score = dPrimary + dPerp * 2.5;
-      if (score < bestScore) {
-        bestScore = score;
-        best = el;
-      }
+    } else {
+      best = findBest(false);
     }
 
     if (best) {

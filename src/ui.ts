@@ -270,6 +270,7 @@ export function createUI(
       }
       void releaseWakeLock();
       resetIdleTimer();
+      requestAnimationFrame(() => ensureTvFocus());
     }
   };
 
@@ -1237,24 +1238,70 @@ export function createUI(
     }
   };
 
-  window.addEventListener('keydown', (ev) => {
-    if (
-      ev.key === 'ArrowUp' ||
-      ev.key === 'ArrowDown' ||
-      ev.key === 'ArrowLeft' ||
-      ev.key === 'ArrowRight'
-    ) {
-      moveFocusSpatial(ev.key, ev);
-      return;
+  const isTvDevice =
+    document.body.classList.contains('cast-tv-mode') ||
+    /shield|android tv|googletv|smarttv|smart-tv|bravia|apple tv|webos|tizen|plex/i.test(
+      navigator.userAgent
+    );
+
+  const ensureTvFocus = () => {
+    if (!isTvDevice || document.body.classList.contains('clock-view')) return;
+    const focusables = getFocusableUiElements();
+    if (focusables.length === 0) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (!active || !root.contains(active) || !focusables.includes(active)) {
+      const initial =
+        (presetBar.querySelector('.preset-btn.active') as HTMLElement | null) ??
+        fsBtn ??
+        focusables[0];
+      initial.focus();
     }
-    if (ev.key === 'Select' || ev.keyCode === 23) {
-      const active = document.activeElement as HTMLElement | null;
-      if (active && root.contains(active)) {
-        ev.preventDefault();
-        active.click();
+  };
+
+  if (isTvDevice) {
+    requestAnimationFrame(() => ensureTvFocus());
+  }
+
+  window.addEventListener(
+    'keydown',
+    (ev) => {
+      const dpadDir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight' | null =
+        ev.key === 'ArrowUp' || ev.keyCode === 19
+          ? 'ArrowUp'
+          : ev.key === 'ArrowDown' || ev.keyCode === 20
+            ? 'ArrowDown'
+            : ev.key === 'ArrowLeft' || ev.keyCode === 21
+              ? 'ArrowLeft'
+              : ev.key === 'ArrowRight' || ev.keyCode === 22
+                ? 'ArrowRight'
+                : null;
+      if (dpadDir) {
+        if (document.body.classList.contains('clock-view')) {
+          ev.preventDefault();
+          setClockView(false);
+          return;
+        }
+        resetIdleTimer();
+        moveFocusSpatial(dpadDir, ev);
+        return;
       }
-    }
-  });
+      if (ev.key === 'Select' || ev.keyCode === 23) {
+        if (document.body.classList.contains('clock-view')) {
+          ev.preventDefault();
+          setClockView(false);
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        if (active && root.contains(active)) {
+          ev.preventDefault();
+          active.click();
+        } else {
+          ensureTvFocus();
+        }
+      }
+    },
+    { capture: true }
+  );
 
   return {
     updatePoiPositions: (camera: THREE.Camera) => {

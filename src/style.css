@@ -121,12 +121,12 @@ canvas {
 /* Right Collapsible Control Panel */
 .controls-panel {
   position: fixed;
-  top: 12px;
+  top: 10px;
   right: 12px;
   z-index: 20;
   width: 256px;
-  max-height: calc(100vh - 82px);
-  max-height: calc(100dvh - 82px);
+  max-height: calc(100vh - 74px);
+  max-height: calc(100dvh - 74px);
   display: flex;
   flex-direction: column;
   border-radius: 14px;
@@ -137,7 +137,7 @@ canvas {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 13px;
+  padding: 7px 12px;
   flex-shrink: 0;
   cursor: pointer;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -162,10 +162,10 @@ canvas {
 }
 
 .panel-body {
-  padding: 10px 12px 11px;
+  padding: 8px 11px 9px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 7px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -190,7 +190,7 @@ canvas {
 .ctrl-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .ctrl-label-row {
@@ -262,11 +262,12 @@ input[type='range'] {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-muted);
-  font-size: 0.7rem;
-  padding: 5px 6px;
+  font-size: 0.67rem;
+  padding: 5px 4px;
   border-radius: 8px;
   cursor: pointer;
   text-align: center;
+  white-space: nowrap;
   transition: all 0.18s ease;
 }
 
@@ -886,6 +887,9 @@ body.tv-fullscreen.tv-idle.now-live-active .fs-weather-pill {
   font-size: 0.67rem;
   font-weight: 600;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: all 0.18s ease;
 }
 

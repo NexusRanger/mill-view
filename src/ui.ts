@@ -214,6 +214,8 @@ export function createUI(
   let clockTickTimer: number | null = null;
   let wakeLockSentinel: WakeLockSentinel | null = null;
   let clockEnteredAt = 0;
+  let clockExitedAt = 0;
+  const CLOCK_CUSTOM_WINDOW_MS = 20_000;
 
   const scheduleClockTick = () => {
     if (clockTickTimer !== null) {
@@ -261,6 +263,7 @@ export function createUI(
       scheduleClockTick();
       void requestWakeLock();
     } else {
+      clockExitedAt = performance.now();
       if (clockTickTimer !== null) {
         window.clearTimeout(clockTickTimer);
         clockTickTimer = null;
@@ -547,7 +550,7 @@ export function createUI(
             </svg>
             <span>Share</span>
           </button>
-          <button type="button" class="clock-view-btn" id="clock-view-btn" title="Fullscreen live clock & weather">
+          <button type="button" class="clock-view-btn" id="clock-view-btn" title="Display clock & live conditions · Back out & re-enter within 20s to keep custom scene">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <polyline points="12 7 12 12 15.5 14" />
@@ -742,8 +745,7 @@ export function createUI(
     actions.onChristmasToggle(christmasActive);
   });
 
-  clockViewBtn.addEventListener('click', async (e) => {
-    e.stopPropagation();
+  const enterClockView = async (useLiveNow: boolean) => {
     hideNowFsToast();
     if (!document.body.classList.contains('tv-fullscreen')) {
       try {
@@ -757,7 +759,7 @@ export function createUI(
       }
     }
     setClockView(true);
-    if (!nowActive) {
+    if (useLiveNow && !nowActive) {
       nowBtn.disabled = true;
       liveStatus.textContent = 'Fetching live Nailsworth weather...';
       try {
@@ -766,6 +768,74 @@ export function createUI(
         nowBtn.disabled = false;
       }
     }
+  };
+
+  let clockHoldTimer: number | null = null;
+  let clockHoldTriggered = false;
+  let clockSuppressClick = false;
+  let clockHoldStartX = 0;
+  let clockHoldStartY = 0;
+
+  const clearClockHoldTimer = () => {
+    if (clockHoldTimer !== null) {
+      window.clearTimeout(clockHoldTimer);
+      clockHoldTimer = null;
+    }
+  };
+
+  clockViewBtn.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    clearClockHoldTimer();
+    clockHoldTriggered = false;
+    clockHoldStartX = e.clientX;
+    clockHoldStartY = e.clientY;
+    clockHoldTimer = window.setTimeout(() => {
+      clockHoldTimer = null;
+      clockHoldTriggered = true;
+      clockSuppressClick = true;
+      void enterClockView(false);
+    }, 500);
+  });
+
+  clockViewBtn.addEventListener('pointermove', (e) => {
+    if (clockHoldTimer === null) return;
+    if (Math.hypot(e.clientX - clockHoldStartX, e.clientY - clockHoldStartY) > 10) {
+      clearClockHoldTimer();
+    }
+  });
+
+  const endClockHold = () => {
+    clearClockHoldTimer();
+    if (clockSuppressClick) {
+      window.setTimeout(() => {
+        clockSuppressClick = false;
+      }, 350);
+    }
+  };
+  clockViewBtn.addEventListener('pointerup', endClockHold);
+  clockViewBtn.addEventListener('pointercancel', endClockHold);
+  clockViewBtn.addEventListener('pointerleave', clearClockHoldTimer);
+
+  clockViewBtn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearClockHoldTimer();
+    if (clockHoldTriggered) {
+      clockHoldTriggered = false;
+      return;
+    }
+    void enterClockView(false);
+  });
+
+  clockViewBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    clearClockHoldTimer();
+    if (clockSuppressClick) {
+      clockSuppressClick = false;
+      return;
+    }
+    const withinCustomWindow = clockExitedAt > 0 && performance.now() - clockExitedAt <= CLOCK_CUSTOM_WINDOW_MS;
+    void enterClockView(!withinCustomWindow);
   });
 
   nowBtn.addEventListener('click', async () => {

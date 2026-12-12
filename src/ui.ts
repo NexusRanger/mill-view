@@ -160,8 +160,8 @@ export function createUI(
     if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
     const h = hh + mm / 60;
     if (h >= 22.5 && h < 23.0) return smoothstep01(22.5, 23.0, h);
-    if (h >= 23.0 || h < 6.0) return 1;
-    if (h >= 6.0 && h < 6.5) return 1 - smoothstep01(6.0, 6.5, h);
+    if (h >= 23.0 || h < 8.5) return 1;
+    if (h >= 8.5 && h < 9.0) return 1 - smoothstep01(8.5, 9.0, h);
     return 0;
   };
 

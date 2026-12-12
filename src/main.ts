@@ -191,8 +191,10 @@ async function init() {
   controls.minDistance = 18;
   controls.maxDistance = 420;
   let autoOrbitMode: AutoOrbitMode = 'slow';
-  const getOrbitSpeedScale = () =>
-    autoOrbitMode === 'slow' ? 0.45 : autoOrbitMode === 'fast' ? 1.0 : 0;
+  const getOrbitSpeedScale = () => {
+    const base = autoOrbitMode === 'slow' ? 0.45 : autoOrbitMode === 'fast' ? 1.0 : 0;
+    return document.body.classList.contains('clock-view') ? base * 0.5 : base;
+  };
   const MAX_AUTO_ROTATE_SPEED = 1.1;
   const getAutoRotateSpeed = () =>
     Math.min(MAX_AUTO_ROTATE_SPEED, (castPerfMode ? 0.55 : 1.1) * getOrbitSpeedScale());
@@ -698,7 +700,7 @@ async function init() {
     dir: 1 as 1 | -1,
     legDuration: 36,
     pauseLeft: 0,
-    pauseDuration: 2,
+    pauseDuration: 0.4,
   };
 
   const flyTo = (pos: [number, number, number], target: [number, number, number], duration = 1.15) => {
@@ -1259,8 +1261,8 @@ async function init() {
         }
       }
       const t = frontPanMode.t;
-      // Quintic smootherstep: zero velocity and zero acceleration at both endpoints
-      const u = t * t * t * (t * (t * 6 - 15) + 10);
+      // Cosine ease: slows smoothly to zero at both endpoints without a long flat plateau
+      const u = 0.5 - 0.5 * Math.cos(Math.PI * t);
       const angle = frontCenterAngle + Math.PI / 3 - u * ((2 * Math.PI) / 3);
       camera.position.set(
         frontPanTarget.x + Math.cos(angle) * frontRadius,
@@ -1312,6 +1314,9 @@ async function init() {
       }
     }
 
+    if (controls.autoRotate) {
+      controls.autoRotateSpeed = getAutoRotateSpeed();
+    }
     controls.update(dt);
 
     controls.target.x = THREE.MathUtils.clamp(controls.target.x, -halfW, halfW);

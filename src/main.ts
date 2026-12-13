@@ -162,6 +162,10 @@ async function init() {
   renderer.domElement.addEventListener('webglcontextlost', (ev) => {
     ev.preventDefault();
   });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    renderer.shadowMap.needsUpdate = true;
+    applyAtmosphere();
+  });
   appRoot.appendChild(renderer.domElement);
 
   const uiRoot = document.createElement('div');
@@ -1135,6 +1139,23 @@ async function init() {
       })
       .catch(() => undefined);
   }
+
+  // Pre-upload all textures & compile shaders before revealing the scene (prevents black un-uploaded textures on mobile GPUs)
+  const seenTex = new Set<THREE.Texture>();
+  scene.traverse((obj) => {
+    const mat = (obj as THREE.Mesh).material;
+    const mats = Array.isArray(mat) ? mat : mat ? [mat] : [];
+    for (const m of mats) {
+      const std = m as THREE.MeshStandardMaterial;
+      for (const tex of [std.map, std.bumpMap, std.roughnessMap, std.emissiveMap]) {
+        if (tex && !seenTex.has(tex)) {
+          seenTex.add(tex);
+          renderer.initTexture(tex);
+        }
+      }
+    }
+  });
+  renderer.compile(scene, camera);
 
   ui.setLoadingProgress(100, 'Ready');
   setTimeout(() => ui.hideLoading(), 220);

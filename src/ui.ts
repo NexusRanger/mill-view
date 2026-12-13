@@ -680,7 +680,6 @@ export function createUI(
     nowBtn.classList.toggle('active', active);
     weatherDashBtn.classList.toggle('hidden', !active);
     document.body.classList.toggle('now-live-active', active);
-    if (!active) setClockView(false);
   };
 
   const syncClockWeatherOnly = (weather: WeatherState) => {

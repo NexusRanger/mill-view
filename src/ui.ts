@@ -847,8 +847,9 @@ export function createUI(
       clockSuppressClick = false;
       return;
     }
+    const memActive = memBtn.classList.contains('active');
     const withinCustomWindow = clockExitedAt > 0 && performance.now() - clockExitedAt <= CLOCK_CUSTOM_WINDOW_MS;
-    void enterClockView(!withinCustomWindow);
+    void enterClockView(!withinCustomWindow && !memActive);
   });
 
   nowBtn.addEventListener('click', async () => {

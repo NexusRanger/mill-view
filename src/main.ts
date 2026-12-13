@@ -735,15 +735,21 @@ async function init() {
       panMode.active = false;
       frontPanMode.active = false;
       controls.autoRotate = false;
+      const wasActive = tourMode.active;
       tourMode.active = true;
-      tourMode.stopIdx = 0;
+      tourMode.stopIdx = wasActive ? (tourMode.stopIdx + 1) % TOUR_STOPS.length : 0;
       tourMode.phase = 'pause';
       tourMode.t = 0;
       tourMode.shownPoiIdx = -1;
       document.body.classList.add('tour-active');
       uiRef?.setTourPoi(null);
       uiRef?.setPanelCollapsed(true);
-      flyTo(preset.position, preset.target, 1.25);
+      const stop = TOUR_STOPS[tourMode.stopIdx];
+      flyTo(
+        wasActive ? [stop.pos.x, stop.pos.y, stop.pos.z] : preset.position,
+        wasActive ? [stop.target.x, stop.target.y, stop.target.z] : preset.target,
+        wasActive ? 0.85 : 1.25
+      );
       return;
     }
     if (preset.id === 'pan') {

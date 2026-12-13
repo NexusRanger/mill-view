@@ -947,6 +947,10 @@ async function init() {
         }
         await activateLiveNow();
       },
+      onFetchClockWeather: async () => {
+        const live = await fetchLiveWeatherAtDunkirk();
+        uiRef?.syncClockWeather(live.weather);
+      },
       onChristmasToggle: (enabled) => setChristmasMode(enabled),
       onPresetSelect: (preset) => {
         selectPresetCamera(preset);
@@ -1485,8 +1489,14 @@ async function init() {
   // Keep "Now (Live)" synced with UK clock every minute & live weather every 5 minutes
   let liveRefreshCount = 0;
   window.setInterval(async () => {
-    if (!currentWeather.isLiveNow) return;
     liveRefreshCount++;
+    if (!currentWeather.isLiveNow) {
+      if (document.body.classList.contains('clock-view') && liveRefreshCount % 5 === 0) {
+        const live = await fetchLiveWeatherAtDunkirk();
+        ui.syncClockWeather(live.weather);
+      }
+      return;
+    }
     if (liveRefreshCount % 5 === 0 || currentWeather.tempC === undefined) {
       const live = await fetchLiveWeatherAtDunkirk();
       if (!currentWeather.isLiveNow) return;

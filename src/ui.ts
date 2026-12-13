@@ -40,6 +40,7 @@ export interface UIActions {
   onWindowLightsChange: (mode: WindowLightsMode) => void;
   getCameraPose?: () => MemPose;
   onMemApply?: (pose?: MemPose) => void;
+  onFetchClockWeather?: () => Promise<void> | void;
   getCastUrl?: () => string;
   onCastActiveChange?: (active: boolean, send?: (msg: string) => void) => void;
 }
@@ -50,6 +51,7 @@ export interface UIController {
   setTourPoi: (poi: PoiData | null) => void;
   setPanelCollapsed: (collapsed: boolean) => void;
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
+  syncClockWeather: (weather: WeatherState) => void;
   setChristmasActive: (active: boolean) => void;
   setChristmasAvailable: (available: boolean) => void;
   setNightFactor: (nightFactor: number) => void;
@@ -678,6 +680,29 @@ export function createUI(
     if (!active) setClockView(false);
   };
 
+  const syncClockWeatherOnly = (weather: WeatherState) => {
+    let tempVal: number | undefined =
+      typeof weather.tempC === 'number' && Number.isFinite(weather.tempC) ? weather.tempC : undefined;
+    if (tempVal === undefined) {
+      const m = weather.label.match(/(-?\d+(?:\.\d+)?)°C/);
+      if (m) tempVal = Number(m[1]);
+    }
+    if (tempVal !== undefined && Number.isFinite(tempVal)) {
+      const roundedTemp = Math.round(tempVal);
+      clockTempEl.textContent = `${roundedTemp}°C`;
+      const windMph = Math.round(weather.windSpeedKmh * 0.621371);
+      clockWindEl.textContent = `${windMph} mph`;
+      clockOutlookEl.textContent = weather.outlook ?? '';
+      clockOutlookEl.style.display = weather.outlook ? '' : 'none';
+      clockWeatherEl.style.display = '';
+    } else {
+      clockOutlookEl.textContent = '';
+      clockWeatherEl.style.display = 'none';
+    }
+    applyClockColors();
+    updateClockDigits();
+  };
+
   const syncVisualControls = (
     hour: number,
     season: Season,
@@ -713,26 +738,7 @@ export function createUI(
     if (weather.isLiveNow) {
       fsWeatherText.textContent = `${formatHour(hour)} UK · ${weather.label}`;
     }
-    let tempVal: number | undefined =
-      typeof weather.tempC === 'number' && Number.isFinite(weather.tempC) ? weather.tempC : undefined;
-    if (tempVal === undefined) {
-      const m = weather.label.match(/(-?\d+(?:\.\d+)?)°C/);
-      if (m) tempVal = Number(m[1]);
-    }
-    if (tempVal !== undefined && Number.isFinite(tempVal)) {
-      const roundedTemp = Math.round(tempVal);
-      clockTempEl.textContent = `${roundedTemp}°C`;
-      const windMph = Math.round(weather.windSpeedKmh * 0.621371);
-      clockWindEl.textContent = `${windMph} mph`;
-      clockOutlookEl.textContent = weather.outlook ?? '';
-      clockOutlookEl.style.display = weather.outlook ? '' : 'none';
-      clockWeatherEl.style.display = '';
-    } else {
-      clockOutlookEl.textContent = '';
-      clockWeatherEl.style.display = 'none';
-    }
-    applyClockColors();
-    updateClockDigits();
+    syncClockWeatherOnly(weather);
     if (statusText !== undefined) {
       liveStatus.textContent = statusText;
     } else if (!weather.isLiveNow) {
@@ -780,6 +786,8 @@ export function createUI(
       } finally {
         nowBtn.disabled = false;
       }
+    } else if (!useLiveNow) {
+      void actions.onFetchClockWeather?.();
     }
   };
 
@@ -1582,6 +1590,7 @@ export function createUI(
       toggleBtn.textContent = collapsed ? '▸' : '▾';
     },
     syncState: syncVisualControls,
+    syncClockWeather: syncClockWeatherOnly,
     setChristmasActive: (active: boolean) => {
       christmasActive = active;
       christmasBtn.classList.toggle('active', active);

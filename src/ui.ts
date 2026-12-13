@@ -48,6 +48,7 @@ export interface UIActions {
 export interface UIController {
   updatePoiPositions: (camera: THREE.Camera) => void;
   setActivePreset: (presetId: string) => void;
+  setAutoOrbitMode: (mode: AutoOrbitMode) => void;
   setTourPoi: (poi: PoiData | null) => void;
   setPanelCollapsed: (collapsed: boolean) => void;
   syncState: (hour: number, season: Season, weather: WeatherState, statusText?: string) => void;
@@ -1576,6 +1577,10 @@ export function createUI(
       });
     },
     setActivePreset,
+    setAutoOrbitMode: (mode: AutoOrbitMode) => {
+      autoOrbitMode = mode;
+      syncOrbitBtn();
+    },
     setTourPoi: (poi: PoiData | null) => {
       if (poi) {
         showPoiCard(poi);

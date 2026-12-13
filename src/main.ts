@@ -720,6 +720,10 @@ async function init() {
   let uiRef: ReturnType<typeof createUI> | null = null;
   const selectPresetCamera = (preset: CameraPreset) => {
     activePresetId = preset.id;
+    if (autoOrbitMode === 'off' && preset.id !== 'top-down') {
+      autoOrbitMode = 'slow';
+      uiRef?.setAutoOrbitMode('slow');
+    }
     const orbitEnabled = autoOrbitMode !== 'off';
     if (preset.id !== 'tour') {
       tourMode.active = false;

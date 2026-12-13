@@ -11,6 +11,7 @@ export interface UIInitialState {
   fastMode: boolean;
   weather: WeatherState;
   christmasAvailable: boolean;
+  defaultMemPoses?: (MemPose | null)[];
 }
 
 export type WindowLightsMode = 'many' | 'some' | 'few';
@@ -18,6 +19,7 @@ export type WindowLightsMode = 'many' | 'some' | 'few';
 export interface MemPose {
   pos: [number, number, number];
   target: [number, number, number];
+  label?: string;
   hour?: number;
   season?: Season;
   weather?: WeatherState;
@@ -1149,11 +1151,14 @@ export function createUI(
     { label: '1d', ms: 24 * 60 * 60 * 1000 },
   ] as const;
 
+  const getDefaultMemSlots = (): (MemPose | null)[] =>
+    Array.from({ length: MEM_SLOT_COUNT }, (_, idx) => initialState.defaultMemPoses?.[idx] ?? null);
+
   const loadMemSlots = (): (MemPose | null)[] => {
     const empty: (MemPose | null)[] = Array(MEM_SLOT_COUNT).fill(null);
     try {
       const raw = window.localStorage.getItem(MEM_STORAGE_KEY);
-      if (!raw) return empty;
+      if (raw === null) return getDefaultMemSlots();
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return empty;
       return empty.map((_, idx) => {
@@ -1256,8 +1261,7 @@ export function createUI(
       memBtn.textContent = `Mem ${activeMemSlot + 1}`;
       return;
     }
-    const firstSaved = memSlots.findIndex((s) => s !== null);
-    memBtn.textContent = firstSaved >= 0 ? `Mem ${firstSaved + 1}` : 'Mem';
+    memBtn.textContent = 'Mem';
   };
   syncMemBtnLabel();
 
@@ -1340,6 +1344,7 @@ export function createUI(
       goBtn.type = 'button';
       goBtn.className = `mem-go-btn${activeMemSlot === idx ? ' active' : ''}`;
       const details: string[] = [];
+      if (slot.label) details.push(slot.label);
       if (slot.season) details.push(slot.season.charAt(0).toUpperCase() + slot.season.slice(1));
       if (typeof slot.hour === 'number') details.push(formatHour(slot.hour));
       if (slot.weather?.label) details.push(slot.weather.label);

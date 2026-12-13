@@ -15,6 +15,16 @@ export interface UIInitialState {
 
 export type WindowLightsMode = 'many' | 'some' | 'few';
 
+export interface MemPose {
+  pos: [number, number, number];
+  target: [number, number, number];
+  hour?: number;
+  season?: Season;
+  weather?: WeatherState;
+  windowLights?: WindowLightsMode;
+  christmas?: boolean;
+}
+
 export interface UIActions {
   onTimeChange: (hour: number) => void;
   onSeasonChange: (season: Season) => void;
@@ -28,6 +38,8 @@ export interface UIActions {
   onToggleClearView: (enabled: boolean) => void;
   onToggleFastMode: (fast: boolean) => void;
   onWindowLightsChange: (mode: WindowLightsMode) => void;
+  getCameraPose?: () => MemPose;
+  onMemApply?: (pose?: MemPose) => void;
   getCastUrl?: () => string;
   onCastActiveChange?: (active: boolean, send?: (msg: string) => void) => void;
 }
@@ -1117,15 +1129,220 @@ export function createUI(
     actions.onToggleFastMode(fastMode);
   });
 
+  const MEM_STORAGE_KEY = 'dunkirk3d_mem_slots';
+  const loadMemSlots = (): (MemPose | null)[] => {
+    const empty: (MemPose | null)[] = [null, null, null, null];
+    try {
+      const raw = window.localStorage.getItem(MEM_STORAGE_KEY);
+      if (!raw) return empty;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return empty;
+      return empty.map((_, idx) => {
+        const item = parsed[idx];
+        if (
+          item &&
+          Array.isArray(item.pos) &&
+          item.pos.length === 3 &&
+          Array.isArray(item.target) &&
+          item.target.length === 3
+        ) {
+          return {
+            ...item,
+            pos: item.pos.map(Number) as [number, number, number],
+            target: item.target.map(Number) as [number, number, number],
+          };
+        }
+        return null;
+      });
+    } catch {
+      return empty;
+    }
+  };
+  const memSlots: (MemPose | null)[] = loadMemSlots();
+  const persistMemSlots = () => {
+    try {
+      window.localStorage.setItem(MEM_STORAGE_KEY, JSON.stringify(memSlots));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+  let activeMemSlot: number | null = null;
+
+  const memBtn = document.createElement('button');
+  memBtn.className = 'preset-btn';
+  memBtn.type = 'button';
+  memBtn.id = 'mem-preset-btn';
+
+  const syncMemBtnLabel = () => {
+    if (activeMemSlot !== null && memSlots[activeMemSlot]) {
+      memBtn.textContent = `Mem ${activeMemSlot + 1}`;
+      return;
+    }
+    const firstSaved = memSlots.findIndex((s) => s !== null);
+    memBtn.textContent = firstSaved >= 0 ? `Mem ${firstSaved + 1}` : 'Mem';
+  };
+  syncMemBtnLabel();
+
+  const memBackdrop = document.createElement('div');
+  memBackdrop.className = 'share-modal-backdrop hidden';
+  memBackdrop.innerHTML = `
+    <div class="share-modal glass mem-modal" role="dialog" aria-modal="true" aria-label="Camera Memories">
+      <div class="share-modal-header">
+        <div>
+          <div class="share-modal-title">Camera Memories</div>
+          <div class="share-modal-sub" id="mem-modal-sub"></div>
+        </div>
+        <button type="button" class="share-modal-close" aria-label="Close">×</button>
+      </div>
+      <div class="mem-modal-list" id="mem-modal-list"></div>
+    </div>
+  `;
+  root.appendChild(memBackdrop);
+
+  const memSubEl = memBackdrop.querySelector('#mem-modal-sub') as HTMLElement;
+  const memListEl = memBackdrop.querySelector('#mem-modal-list') as HTMLElement;
+  const memCloseIconBtn = memBackdrop.querySelector('.share-modal-close') as HTMLButtonElement;
+
+  const closeMemModal = () => {
+    memBackdrop.classList.add('hidden');
+    requestAnimationFrame(() => ensureTvFocus());
+  };
+  memCloseIconBtn.addEventListener('click', closeMemModal);
+  memBackdrop.addEventListener('click', (e) => {
+    if (e.target === memBackdrop) closeMemModal();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !memBackdrop.classList.contains('hidden')) closeMemModal();
+  });
+
+  const savePoseToSlot = (idx: number) => {
+    const pose = actions.getCameraPose?.();
+    if (!pose) return;
+    memSlots[idx] = pose;
+    persistMemSlots();
+    activeMemSlot = idx;
+    syncMemBtnLabel();
+    setActivePreset('mem');
+    actions.onMemApply?.();
+    closeMemModal();
+  };
+
+  const renderMemModal = () => {
+    const savedIndices = memSlots
+      .map((s, i) => (s ? i : -1))
+      .filter((i) => i >= 0);
+    const nextEmpty = memSlots.findIndex((s) => s === null);
+    memListEl.innerHTML = '';
+
+    if (savedIndices.length === 0) {
+      memSubEl.textContent = 'Save the current camera view as Mem 1?';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'mem-save-btn';
+      saveBtn.textContent = 'Save as Mem 1';
+      saveBtn.addEventListener('click', () => savePoseToSlot(0));
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'mem-cancel-btn';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', closeMemModal);
+
+      memListEl.append(saveBtn, cancelBtn);
+      return;
+    }
+
+    memSubEl.textContent = 'Static camera, time & weather presets';
+    for (const idx of savedIndices) {
+      const slot = memSlots[idx]!;
+      const row = document.createElement('div');
+      row.className = 'mem-slot-row';
+
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = `mem-go-btn${activeMemSlot === idx ? ' active' : ''}`;
+      const details: string[] = [];
+      if (slot.season) details.push(slot.season.charAt(0).toUpperCase() + slot.season.slice(1));
+      if (typeof slot.hour === 'number') details.push(formatHour(slot.hour));
+      if (slot.weather?.label) details.push(slot.weather.label);
+      goBtn.textContent = details.length > 0 ? `Mem ${idx + 1} · ${details.join(' · ')}` : `Go to Mem ${idx + 1}`;
+      goBtn.addEventListener('click', () => {
+        const slot = memSlots[idx];
+        if (!slot) return;
+        activeMemSlot = idx;
+        syncMemBtnLabel();
+        setActivePreset('mem');
+        actions.onMemApply?.(slot);
+        closeMemModal();
+      });
+
+      const updateBtn = document.createElement('button');
+      updateBtn.type = 'button';
+      updateBtn.className = 'mem-sub-btn';
+      updateBtn.textContent = 'Update';
+      updateBtn.title = `Overwrite Mem ${idx + 1} with current view`;
+      updateBtn.addEventListener('click', () => savePoseToSlot(idx));
+
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'mem-sub-btn mem-clear-btn';
+      clearBtn.textContent = '×';
+      clearBtn.title = `Clear Mem ${idx + 1}`;
+      clearBtn.setAttribute('aria-label', `Clear Mem ${idx + 1}`);
+      clearBtn.addEventListener('click', () => {
+        memSlots[idx] = null;
+        persistMemSlots();
+        if (activeMemSlot === idx) {
+          activeMemSlot = null;
+        }
+        syncMemBtnLabel();
+        renderMemModal();
+      });
+
+      row.append(goBtn, updateBtn, clearBtn);
+      memListEl.appendChild(row);
+    }
+
+    if (nextEmpty >= 0) {
+      const saveNextBtn = document.createElement('button');
+      saveNextBtn.type = 'button';
+      saveNextBtn.className = 'mem-save-btn';
+      saveNextBtn.textContent = `Save current view as Mem ${nextEmpty + 1}`;
+      saveNextBtn.addEventListener('click', () => savePoseToSlot(nextEmpty));
+      memListEl.appendChild(saveNextBtn);
+    }
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'mem-cancel-btn';
+    cancelBtn.textContent = 'Close';
+    cancelBtn.addEventListener('click', closeMemModal);
+    memListEl.appendChild(cancelBtn);
+  };
+
+  memBtn.addEventListener('click', () => {
+    renderMemModal();
+    memBackdrop.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      const firstBtn = memListEl.querySelector('button') as HTMLButtonElement | null;
+      firstBtn?.focus();
+    });
+  });
+
   const presetBar = document.createElement('nav');
   presetBar.className = 'preset-bar glass';
   const presetButtons = new Map<string, HTMLButtonElement>();
   for (const p of presets) {
+    if (p.id === 'tour') {
+      presetBar.appendChild(memBtn);
+    }
     const btn = document.createElement('button');
     btn.className = 'preset-btn';
     btn.type = 'button';
     btn.textContent = p.label;
     btn.addEventListener('click', () => {
+      activeMemSlot = null;
+      syncMemBtnLabel();
       setActivePreset(p.id);
       actions.onPresetSelect(p);
     });
@@ -1136,6 +1353,7 @@ export function createUI(
 
   const setActivePreset = (presetId: string) => {
     presetButtons.forEach((btn, id) => btn.classList.toggle('active', id === presetId));
+    memBtn.classList.toggle('active', presetId === 'mem');
   };
   setActivePreset(initialState.presetId);
 

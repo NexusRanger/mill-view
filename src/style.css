@@ -486,6 +486,69 @@ body.now-live-active #now-btn .live-dot {
   color: #ffffff;
 }
 
+.mem-modal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mem-slot-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.mem-go-btn,
+.mem-sub-btn,
+.mem-save-btn,
+.mem-cancel-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 8px 11px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.mem-go-btn {
+  flex: 1;
+  text-align: left;
+}
+
+.mem-go-btn.active {
+  background: rgba(223, 180, 106, 0.24);
+  border-color: rgba(223, 180, 106, 0.65);
+  color: #fff6e3;
+  font-weight: 600;
+}
+
+.mem-save-btn {
+  background: rgba(223, 180, 106, 0.22);
+  border-color: rgba(223, 180, 106, 0.55);
+  color: #fff5df;
+  font-weight: 600;
+}
+
+.mem-cancel-btn {
+  color: var(--text-muted);
+}
+
+.mem-clear-btn {
+  padding: 8px 10px;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.mem-go-btn:hover,
+.mem-sub-btn:hover,
+.mem-save-btn:hover,
+.mem-cancel-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .share-qr-wrap {
   display: flex;
   justify-content: center;
@@ -1395,6 +1458,10 @@ body.christmas-mode .christmas-garland {
 .poi-pill:focus,
 .now-fs-go:focus,
 .now-fs-close:focus,
+.mem-go-btn:focus,
+.mem-sub-btn:focus,
+.mem-save-btn:focus,
+.mem-cancel-btn:focus,
 #time-slider:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

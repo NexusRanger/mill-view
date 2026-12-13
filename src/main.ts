@@ -952,6 +952,57 @@ async function init() {
         selectPresetCamera(preset);
         pushCastState();
       },
+      getCameraPose: () => ({
+        pos: [
+          Number(camera.position.x.toFixed(2)),
+          Number(camera.position.y.toFixed(2)),
+          Number(camera.position.z.toFixed(2)),
+        ],
+        target: [
+          Number(controls.target.x.toFixed(2)),
+          Number(controls.target.y.toFixed(2)),
+          Number(controls.target.z.toFixed(2)),
+        ],
+        hour: currentHour,
+        season: currentSeason,
+        weather: { ...currentWeather, isLiveNow: false },
+        windowLights: windowLightsMode,
+        christmas: christmasMode,
+      }),
+      onMemApply: (pose) => {
+        activePresetId = 'mem';
+        tourMode.active = false;
+        tourMode.shownPoiIdx = -1;
+        document.body.classList.remove('tour-active');
+        uiRef?.setTourPoi(null);
+        panMode.active = false;
+        frontPanMode.active = false;
+        controls.autoRotate = false;
+        if (pose) {
+          flyTo(pose.pos, pose.target, 1.0);
+          if (typeof pose.hour === 'number') currentHour = pose.hour;
+          if (pose.season && pose.season !== currentSeason) {
+            currentSeason = pose.season;
+            landscape.setSeason(currentSeason);
+            terrain.setSeason(currentSeason);
+          }
+          if (pose.weather) {
+            currentWeather = { ...pose.weather, isLiveNow: false };
+          }
+          if (pose.windowLights) {
+            windowLightsMode = pose.windowLights;
+          }
+          if (typeof pose.christmas === 'boolean' && pose.christmas !== christmasMode) {
+            setChristmasMode(pose.christmas);
+            uiRef?.setChristmasActive(pose.christmas);
+          }
+          applyAtmosphere();
+          uiRef?.syncState(currentHour, currentSeason, currentWeather);
+        } else {
+          flight.active = false;
+        }
+        pushCastState();
+      },
       onPoiSelect: (poi: PoiData) => {
         const dest: [number, number, number] = [
           poi.x + poi.camOffset[0],

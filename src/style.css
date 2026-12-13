@@ -486,6 +486,12 @@ body.now-live-active #now-btn .live-dot {
   color: #ffffff;
 }
 
+.mem-modal {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
 .mem-modal-list {
   display: flex;
   flex-direction: column;
@@ -545,8 +551,63 @@ body.now-live-active #now-btn .live-dot {
 .mem-go-btn:hover,
 .mem-sub-btn:hover,
 .mem-save-btn:hover,
-.mem-cancel-btn:hover {
+.mem-cancel-btn:hover,
+.mem-cycle-toggle:hover,
+.mem-cycle-period:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+.mem-cycle-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mem-cycle-toggle {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.mem-cycle-toggle.active {
+  background: rgba(114, 178, 128, 0.22);
+  border-color: rgba(132, 204, 146, 0.65);
+  color: #e4faeb;
+  font-weight: 600;
+}
+
+.mem-cycle-periods {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.mem-cycle-period {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.mem-cycle-period.active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .share-qr-wrap {
@@ -1462,6 +1523,8 @@ body.christmas-mode .christmas-garland {
 .mem-sub-btn:focus,
 .mem-save-btn:focus,
 .mem-cancel-btn:focus,
+.mem-cycle-toggle:focus,
+.mem-cycle-period:focus,
 #time-slider:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

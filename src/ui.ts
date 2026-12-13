@@ -1140,8 +1140,17 @@ export function createUI(
   });
 
   const MEM_STORAGE_KEY = 'dunkirk3d_mem_slots';
+  const MEM_SLOT_COUNT = 6;
+  const MEM_CYCLE_STORAGE_KEY = 'dunkirk3d_mem_cycle';
+  const MEM_CYCLE_PERIODS = [
+    { label: '1h', ms: 60 * 60 * 1000 },
+    { label: '4h', ms: 4 * 60 * 60 * 1000 },
+    { label: '12h', ms: 12 * 60 * 60 * 1000 },
+    { label: '1d', ms: 24 * 60 * 60 * 1000 },
+  ] as const;
+
   const loadMemSlots = (): (MemPose | null)[] => {
-    const empty: (MemPose | null)[] = [null, null, null, null];
+    const empty: (MemPose | null)[] = Array(MEM_SLOT_COUNT).fill(null);
     try {
       const raw = window.localStorage.getItem(MEM_STORAGE_KEY);
       if (!raw) return empty;
@@ -1177,6 +1186,65 @@ export function createUI(
     }
   };
   let activeMemSlot: number | null = null;
+
+  interface MemCycleState {
+    enabled: boolean;
+    periodMs: number;
+  }
+  const loadMemCycle = (): MemCycleState => {
+    const fallback: MemCycleState = { enabled: false, periodMs: MEM_CYCLE_PERIODS[0].ms };
+    try {
+      const raw = window.localStorage.getItem(MEM_CYCLE_STORAGE_KEY);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      const validPeriod = MEM_CYCLE_PERIODS.some((p) => p.ms === parsed?.periodMs)
+        ? parsed.periodMs
+        : fallback.periodMs;
+      return { enabled: Boolean(parsed?.enabled), periodMs: validPeriod };
+    } catch {
+      return fallback;
+    }
+  };
+  const memCycle: MemCycleState = loadMemCycle();
+  const persistMemCycle = () => {
+    try {
+      window.localStorage.setItem(MEM_CYCLE_STORAGE_KEY, JSON.stringify(memCycle));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+  let memCycleTimer: number | null = null;
+
+  const getSavedMemIndices = (): number[] =>
+    memSlots.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
+
+  const applyMemSlotByIndex = (idx: number) => {
+    const slot = memSlots[idx];
+    if (!slot) return;
+    activeMemSlot = idx;
+    syncMemBtnLabel();
+    setActivePreset('mem');
+    actions.onMemApply?.(slot);
+  };
+
+  const advanceMemCycle = () => {
+    if (!memCycle.enabled) return;
+    if (!memBtn.classList.contains('active') && activeMemSlot === null) return;
+    const saved = getSavedMemIndices();
+    if (saved.length < 2) return;
+    const curPos = activeMemSlot !== null ? saved.indexOf(activeMemSlot) : -1;
+    const nextIdx = saved[(curPos + 1) % saved.length];
+    applyMemSlotByIndex(nextIdx);
+  };
+
+  const scheduleMemCycle = () => {
+    if (memCycleTimer !== null) {
+      window.clearInterval(memCycleTimer);
+      memCycleTimer = null;
+    }
+    if (!memCycle.enabled) return;
+    memCycleTimer = window.setInterval(advanceMemCycle, memCycle.periodMs);
+  };
 
   const memBtn = document.createElement('button');
   memBtn.className = 'preset-btn';
@@ -1322,6 +1390,42 @@ export function createUI(
       memListEl.appendChild(saveNextBtn);
     }
 
+    const cycleBox = document.createElement('div');
+    cycleBox.className = 'mem-cycle-box';
+
+    const cycleToggleBtn = document.createElement('button');
+    cycleToggleBtn.type = 'button';
+    cycleToggleBtn.className = `mem-cycle-toggle${memCycle.enabled ? ' active' : ''}`;
+    cycleToggleBtn.textContent = memCycle.enabled ? 'Cycle Memories: On' : 'Cycle Memories: Off';
+    cycleToggleBtn.addEventListener('click', () => {
+      memCycle.enabled = !memCycle.enabled;
+      persistMemCycle();
+      if (memCycle.enabled && activeMemSlot === null && savedIndices.length > 0) {
+        applyMemSlotByIndex(savedIndices[0]);
+      }
+      scheduleMemCycle();
+      renderMemModal();
+    });
+
+    const periodRow = document.createElement('div');
+    periodRow.className = 'mem-cycle-periods';
+    for (const p of MEM_CYCLE_PERIODS) {
+      const pBtn = document.createElement('button');
+      pBtn.type = 'button';
+      pBtn.className = `mem-cycle-period${memCycle.periodMs === p.ms ? ' active' : ''}`;
+      pBtn.textContent = p.label;
+      pBtn.addEventListener('click', () => {
+        memCycle.periodMs = p.ms;
+        persistMemCycle();
+        scheduleMemCycle();
+        renderMemModal();
+      });
+      periodRow.appendChild(pBtn);
+    }
+
+    cycleBox.append(cycleToggleBtn, periodRow);
+    memListEl.appendChild(cycleBox);
+
     const cancelBtn = document.createElement('button');
     cancelBtn.type = 'button';
     cancelBtn.className = 'mem-cancel-btn';
@@ -1338,6 +1442,7 @@ export function createUI(
       firstBtn?.focus();
     });
   });
+  scheduleMemCycle();
 
   const presetBar = document.createElement('nav');
   presetBar.className = 'preset-bar glass';

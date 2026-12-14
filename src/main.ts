@@ -248,12 +248,13 @@ async function init() {
   syncRendererSize(true);
 
   // Fetch data in parallel
+  const isLegacyAndroid = /Android [1-7]\./i.test(navigator.userAgent);
   const texLoader = new THREE.TextureLoader();
   const [metadata, site, dtmBuf, aerialTex] = await Promise.all([
     fetch('./data/metadata.json').then((r) => r.json() as Promise<Metadata>),
     fetch('./data/site.json').then((r) => r.json() as Promise<SiteData>),
     fetch('./data/dtm.bin').then((r) => r.arrayBuffer()),
-    texLoader.loadAsync(isCastTv ? './data/aerial-cast.jpg' : './data/aerial.jpg'),
+    texLoader.loadAsync(isCastTv || isLegacyAndroid ? './data/aerial-cast.jpg' : './data/aerial.jpg'),
   ]);
 
   const dtmData = new Float32Array(dtmBuf);
@@ -1264,14 +1265,22 @@ async function init() {
 
   // Pre-upload all textures & compile shaders before revealing the scene (prevents black un-uploaded textures on mobile GPUs)
   const seenTex = new Set<THREE.Texture>();
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const disableSrgbMipmaps = isLegacyAndroid || !renderer.capabilities.isWebGL2;
   scene.traverse((obj) => {
     const mat = (obj as THREE.Mesh).material;
     const mats = Array.isArray(mat) ? mat : mat ? [mat] : [];
     for (const m of mats) {
       const std = m as THREE.MeshStandardMaterial;
-      for (const tex of [std.map, std.bumpMap, std.roughnessMap, std.emissiveMap]) {
+      for (const tex of [std.map, std.normalMap, std.bumpMap, std.roughnessMap, std.emissiveMap]) {
         if (tex && !seenTex.has(tex)) {
           seenTex.add(tex);
+          tex.anisotropy = Math.min(tex.anisotropy || 1, maxAniso);
+          if (disableSrgbMipmaps && tex.colorSpace === THREE.SRGBColorSpace && tex.generateMipmaps) {
+            tex.generateMipmaps = false;
+            tex.minFilter = THREE.LinearFilter;
+            tex.needsUpdate = true;
+          }
           renderer.initTexture(tex);
         }
       }

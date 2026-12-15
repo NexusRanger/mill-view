@@ -326,7 +326,7 @@ export function buildBuildings(
     const c = document.createElement('canvas');
     c.width = 128;
     c.height = 128;
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d', { willReadFrequently: true });
     if (ctx) {
       const img = ctx.createImageData(128, 128);
       for (let py = 0; py < 128; py++) {

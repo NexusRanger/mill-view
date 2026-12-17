@@ -163,7 +163,6 @@ export function createUI(
     month: 'short',
   });
   let lastClockStr = '';
-  let currentNightFactor = 0;
   const CLOCK_WEATHER_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
   const CLOCK_TIME_PALETTE = { day: [232, 219, 192], night: [172, 160, 134] } as const; // Warm Ivory
 
@@ -205,9 +204,27 @@ export function createUI(
     el.style.setProperty('--clock-opacity', opacity);
   };
 
+  const getRealUkNightFactor = (hhmm: string, now: Date): number => {
+    const [hh, mm] = hhmm.split(':').map(Number);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return 0;
+    const h = hh + mm / 60;
+    const startOfYear = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / 86_400_000);
+    const declRad = (23.44 * Math.PI) / 180 * Math.sin(((2 * Math.PI) / 365) * (dayOfYear - 81));
+    const latRad = (51.7 * Math.PI) / 180;
+    const hourAngle = ((h - 12.2) * 15 * Math.PI) / 180;
+    const sinAlt =
+      Math.sin(latRad) * Math.sin(declRad) +
+      Math.cos(latRad) * Math.cos(declRad) * Math.cos(hourAngle);
+    const elevDeg = (Math.asin(Math.max(-0.85, Math.min(0.99, sinAlt))) * 180) / Math.PI;
+    return 1.0 - smoothstep01(-10, -1, elevDeg);
+  };
+
   const applyClockColors = () => {
-    const t = Math.max(0, Math.min(1, currentNightFactor));
-    const sleepDim = getSleepDimFactor(lastClockStr || ukTimeFormatter.format(new Date()));
+    const now = new Date();
+    const hhmm = lastClockStr || ukTimeFormatter.format(now);
+    const t = getRealUkNightFactor(hhmm, now);
+    const sleepDim = getSleepDimFactor(hhmm);
     setColorVars(clockWeatherEl, CLOCK_WEATHER_PALETTE.day, CLOCK_WEATHER_PALETTE.night, t, sleepDim);
     setColorVars(clockClockEl, CLOCK_TIME_PALETTE.day, CLOCK_TIME_PALETTE.night, t, sleepDim);
   };
@@ -1712,8 +1729,7 @@ export function createUI(
     setChristmasAvailable: () => {
       christmasBtn.style.display = '';
     },
-    setNightFactor: (nightFactor: number) => {
-      currentNightFactor = nightFactor;
+    setNightFactor: (_nightFactor: number) => {
       applyClockColors();
     },
     hideHint: () => {

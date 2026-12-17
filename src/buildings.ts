@@ -149,9 +149,11 @@ export function buildBuildings(
   const brickTex = createRedBrickTexture();
 
   const roofSnowUniform = { value: 0.0 };
+  const roofNightUniform = { value: 0.0 };
   const applyRoofSnowShader = (mat: THREE.MeshStandardMaterial) => {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uRoofSnow = roofSnowUniform;
+      shader.uniforms.uRoofNight = roofNightUniform;
       shader.vertexShader =
         'varying vec3 vRoofWorldPos;\nvarying vec3 vRoofNormal;\n' + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
@@ -161,17 +163,24 @@ export function buildBuildings(
         vRoofNormal = normalize(mat3(modelMatrix) * objectNormal);`
       );
       shader.fragmentShader =
-        'uniform float uRoofSnow;\nvarying vec3 vRoofWorldPos;\nvarying vec3 vRoofNormal;\n' +
+        'uniform float uRoofSnow;\nuniform float uRoofNight;\nvarying vec3 vRoofWorldPos;\nvarying vec3 vRoofNormal;\n' +
         shader.fragmentShader;
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        vec3 roofSnowGlow = vec3(0.0);
         if (uRoofSnow > 0.001) {
           float upMask = smoothstep(0.25, 0.65, vRoofNormal.y);
           float drift = 0.84 + 0.16 * sin(vRoofWorldPos.x * 1.1) * cos(vRoofWorldPos.z * 1.1);
           vec3 snowCol = vec3(0.92, 0.95, 0.99) * drift;
-          diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, clamp(uRoofSnow * upMask * 0.94, 0.0, 0.95));
+          float roofSnowAmt = clamp(uRoofSnow * upMask * 0.94, 0.0, 0.95);
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, roofSnowAmt);
+          roofSnowGlow = snowCol * (roofSnowAmt * uRoofNight * 0.14);
         }`
+      ).replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += roofSnowGlow;`
       );
     };
   };
@@ -3584,6 +3593,7 @@ export function buildBuildings(
     },
     setNightFactor: (nightFactor: number) => {
       const nf = THREE.MathUtils.clamp(nightFactor, 0, 1);
+      roofNightUniform.value = nf;
       stoneMat.color.copy(dayTint).lerp(stoneNightTint, nf);
       dormerFrameMat.color.copy(new THREE.Color(0xe6e0d2)).lerp(stoneNightTint, nf);
       redBrickMat.color.copy(dayTint).lerp(brickRoofNightTint, nf);

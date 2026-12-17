@@ -239,6 +239,7 @@ export function buildTerrain(
         diffuseColor.rgb *= mix(1.0, wetDark, uWetness);
       }
 
+      vec3 snowNightGlow = vec3(0.0);
       if (uSnowCover > 0.001) {
         float slopeKeep = smoothstep(0.52, 0.88, vTerrainWorldNormal.y);
         float drift = 0.78 + d1.r * 0.32;
@@ -246,11 +247,16 @@ export function buildTerrain(
         float snowAmt = clamp(uSnowCover * slopeKeep * drift * (0.55 + 0.45 * roadReduce), 0.0, 0.96);
         vec3 snowCol = vec3(0.90, 0.94, 0.98) * (0.90 + d2.r * 0.14);
         diffuseColor.rgb = mix(diffuseColor.rgb, snowCol, snowAmt);
+        snowNightGlow = snowCol * (snowAmt * uNightFactor * 0.13);
       }
       if (uNightFactor > 0.001) {
-        float nightMult = mix(0.52, 0.76, uSnowCover);
+        float nightMult = mix(0.52, 0.98, uSnowCover);
         diffuseColor.rgb *= mix(1.0, nightMult, uNightFactor);
       }`
+    ).replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += snowNightGlow;`
     );
   };
 
@@ -278,15 +284,23 @@ export function buildTerrain(
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
+      vec3 matteSnowGlow = vec3(0.0);
       if (uSnowCover > 0.001) {
         float slopeKeep = smoothstep(0.52, 0.88, vMatteNormal.y);
         float drift = 0.86 + 0.14 * sin(vMattePos.x * 0.25) * cos(vMattePos.z * 0.25);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.91, 0.94, 0.98), clamp(uSnowCover * slopeKeep * drift, 0.0, 0.94));
+        float matteSnowAmt = clamp(uSnowCover * slopeKeep * drift, 0.0, 0.94);
+        vec3 matteSnowCol = vec3(0.91, 0.94, 0.98);
+        diffuseColor.rgb = mix(diffuseColor.rgb, matteSnowCol, matteSnowAmt);
+        matteSnowGlow = matteSnowCol * (matteSnowAmt * uNightFactor * 0.13);
       }
       if (uNightFactor > 0.001) {
-        float nightMult = mix(0.52, 0.76, uSnowCover);
+        float nightMult = mix(0.52, 0.98, uSnowCover);
         diffuseColor.rgb *= mix(1.0, nightMult, uNightFactor);
       }`
+    ).replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += matteSnowGlow;`
     );
   };
 
@@ -418,15 +432,23 @@ export function buildTerrain(
       if (uWetness > 0.001) {
         diffuseColor.rgb *= mix(1.0, 0.84, uWetness);
       }
+      vec3 hillSnowGlow = vec3(0.0);
       if (uSnowCover > 0.001) {
         float slopeKeep = smoothstep(0.52, 0.88, vHillNormal.y);
         float drift = 0.82 + 0.18 * sin(vHillPos.x * 0.044 - vHillPos.z * 0.037);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.90, 0.94, 0.98), clamp(uSnowCover * slopeKeep * drift, 0.0, 0.94));
+        float hillSnowAmt = clamp(uSnowCover * slopeKeep * drift, 0.0, 0.94);
+        vec3 hillSnowCol = vec3(0.90, 0.94, 0.98);
+        diffuseColor.rgb = mix(diffuseColor.rgb, hillSnowCol, hillSnowAmt);
+        hillSnowGlow = hillSnowCol * (hillSnowAmt * uNightFactor * 0.13);
       }
       if (uNightFactor > 0.001) {
-        float nightMult = mix(0.52, 0.76, uSnowCover);
+        float nightMult = mix(0.52, 0.98, uSnowCover);
         diffuseColor.rgb *= mix(1.0, nightMult, uNightFactor);
       }`
+    ).replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      totalEmissiveRadiance += hillSnowGlow;`
     );
   };
 

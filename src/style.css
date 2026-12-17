@@ -788,24 +788,29 @@ body.now-live-active #now-btn .live-dot {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  flex: 1 1 46%;
-  min-width: 105px;
+  gap: 4px;
+  flex: 0 0 auto;
+  min-width: 0;
   width: auto;
-  padding: 6px 8px;
-  border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-main);
-  font-size: 0.74rem;
+  padding: 5px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(235, 118, 108, 0.55);
+  background: linear-gradient(135deg, rgba(168, 36, 46, 0.34), rgba(24, 96, 52, 0.34));
+  color: #ffe9e6;
+  font-size: 0.67rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
+.christmas-btn span:first-child {
+  color: #ffd66b;
+}
+
 .christmas-btn:hover {
-  background: rgba(196, 68, 68, 0.22);
-  border-color: rgba(235, 118, 108, 0.55);
+  background: linear-gradient(135deg, rgba(192, 44, 56, 0.48), rgba(28, 114, 62, 0.48));
+  border-color: rgba(245, 212, 132, 0.8);
+  color: #ffffff;
 }
 
 .christmas-btn.active {

@@ -245,6 +245,14 @@ async function init() {
   };
   syncRendererSize(true);
 
+  const setBootProgress = (pct: number, msg: string) => {
+    const fill = document.getElementById('loading-fill');
+    const label = document.getElementById('loading-msg');
+    if (fill) fill.style.width = `${pct}%`;
+    if (label) label.textContent = msg;
+  };
+  setBootProgress(25, 'Loading terrain & aerial map...');
+
   // Fetch data in parallel
   const isLegacyAndroid = /Android [1-7]\./i.test(navigator.userAgent);
   const texLoader = new THREE.TextureLoader();
@@ -256,6 +264,7 @@ async function init() {
   ]);
 
   const dtmData = new Float32Array(dtmBuf);
+  setBootProgress(50, 'Building valley & mill architecture...');
   const yieldCastFrame = () =>
     isCastTv ? new Promise<void>((r) => window.setTimeout(r, 16)) : Promise.resolve();
 

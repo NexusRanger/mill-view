@@ -89,14 +89,17 @@ export function createUI(
 ): UIController {
   root.innerHTML = '';
 
-  const loadingEl = document.createElement('div');
-  loadingEl.className = 'loading-overlay';
-  loadingEl.innerHTML = `
-    <div class="loading-title">Dunkirk Mills 3D</div>
-    <div class="loading-sub" id="loading-msg">Loading terrain & architecture...</div>
-    <div class="loading-bar"><div class="loading-bar-fill" id="loading-fill"></div></div>
-  `;
-  root.appendChild(loadingEl);
+  const existingLoading = document.getElementById('initial-loading') as HTMLDivElement | null;
+  const loadingEl = existingLoading ?? document.createElement('div');
+  if (!existingLoading) {
+    loadingEl.className = 'loading-overlay';
+    loadingEl.innerHTML = `
+      <div class="loading-title">Dunkirk Mills 3D</div>
+      <div class="loading-sub" id="loading-msg">Loading terrain & architecture...</div>
+      <div class="loading-bar"><div class="loading-bar-fill" id="loading-fill"></div></div>
+    `;
+    root.appendChild(loadingEl);
+  }
 
   const titleCard = document.createElement('div');
   titleCard.className = 'title-card glass';

@@ -7,7 +7,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import './style.css';
 import { initAnalytics } from './analytics';
-import { ensurePasswordUnlocked } from './auth';
 import { buildBuildings } from './buildings';
 import { buildLandscape } from './landscape';
 import { buildLighting } from './lighting';
@@ -135,7 +134,6 @@ async function init() {
       document.head.appendChild(receiverScript);
     }
   }
-  await ensurePasswordUnlocked(appRoot, isCastTv);
   initAnalytics(isCastTv);
 
   let castPerfMode = isCastTv;

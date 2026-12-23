@@ -213,8 +213,11 @@ function buildDayOutlook(
   const precips = hourly?.precipitation;
   const probs = hourly?.precipitation_probability;
   const codes = hourly?.weather_code;
+  const { hour } = getUkNowTimeAndSeason();
+  const isNightLookahead = hour >= 16.5 || hour < 6.0;
+  const clearDryLabel = isNightLookahead ? 'Dry & clear' : 'Dry & bright';
   if (!Array.isArray(times) || times.length === 0) {
-    return isSnowNow ? 'Snowy conditions' : isRainingNow ? 'Rainy conditions' : cloudCover < 0.35 ? 'Dry & bright' : 'Dry now';
+    return isSnowNow ? 'Snowy conditions' : isRainingNow ? 'Rainy conditions' : cloudCover < 0.35 ? clearDryLabel : 'Dry now';
   }
 
   const curPrefix = typeof currentIso === 'string' ? currentIso.slice(0, 13) : '';
@@ -253,7 +256,7 @@ function buildDayOutlook(
     return 'Showery for a while';
   }
   if (wetHours === 0) {
-    return sunnyHours >= 3 || cloudCover < 0.35 ? 'Dry & bright' : 'Dry for hours';
+    return sunnyHours >= 3 || cloudCover < 0.35 ? clearDryLabel : 'Dry for hours';
   }
   if (firstWetOffset >= 1 && firstWetOffset <= 2) {
     return wetHours >= 4 ? 'Rain soon, wet spell' : 'Rain arriving soon';
